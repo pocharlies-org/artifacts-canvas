@@ -43,9 +43,14 @@ const ACCESS_HEADERS: Record<string, string> = {
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
   'cache-control': 'no-store',
+  vary: 'Accept-Language',
 };
 
-const ACCESS_TEXT = {
+/** The languages of the access-required page: the client's (client/src/i18n), English the default. */
+export type AccessLang = 'en' | 'es' | 'ru';
+const ACCESS_LANGS: readonly AccessLang[] = ['en', 'es', 'ru'];
+
+const ACCESS_TEXT: Record<AccessLang, { title: string; body: string; link: string }> = {
   es: {
     title: 'Acceso necesario',
     body: 'No tienes acceso a este lienzo. Abre el artifact: su página te dice por qué y, cuando se puede, te deja pedir acceso a quien lo publicó.',
@@ -56,7 +61,43 @@ const ACCESS_TEXT = {
     body: 'You do not have access to this canvas. Open the artifact: its page says why and, where it can, lets you request access from its owner.',
     link: 'Open the artifact and request access',
   },
-} as const;
+  ru: {
+    title: 'Нужен доступ',
+    body: 'У вас нет доступа к этому холсту. Откройте артефакт: на его странице сказано, почему, и, если это возможно, там можно запросить доступ у того, кто его опубликовал.',
+    link: 'Открыть артефакт и запросить доступ',
+  },
+};
+
+function accessLangOf(tag: string | null | undefined): AccessLang | null {
+  if (typeof tag !== 'string') return null;
+  const base = tag.trim().toLowerCase().split(/[-_]/)[0];
+  return (ACCESS_LANGS as readonly string[]).includes(base) ? (base as AccessLang) : null;
+}
+
+/**
+ * The language of the access-required page, as the client resolves its own (client/src/i18n
+ * resolveLang) minus the saved choice, which lives in the browser's storage: `?lang=en|es|ru`, else
+ * the first supported language of Accept-Language by preference (q), else English.
+ */
+export function accessLang(explicit: string | null, acceptLanguage: string | undefined): AccessLang {
+  const fromUrl = accessLangOf(explicit);
+  if (fromUrl) return fromUrl;
+  const prefs = (acceptLanguage ?? '')
+    .split(',')
+    .map((part, i) => {
+      const [tag, ...params] = part.split(';');
+      const qp = params.map((x) => x.trim()).find((x) => x.startsWith('q='));
+      const q = qp ? Number(qp.slice(2)) : 1;
+      return { tag: tag.trim(), q: Number.isFinite(q) ? q : 0, i };
+    })
+    .filter((x) => x.tag && x.q > 0)
+    .sort((a, b) => b.q - a.q || a.i - b.i);
+  for (const p of prefs) {
+    const l = accessLangOf(p.tag);
+    if (l) return l;
+  }
+  return 'en';
+}
 
 /**
  * The page a visitor the artifact is not open to gets on the wrapper route (403), instead of a bare
@@ -64,7 +105,7 @@ const ACCESS_TEXT = {
  * with the request-access form. Every refused key gets the same page, built from the requested key
  * only: it says nothing about whether the artifact exists (docs/protocol.md §1).
  */
-export function accessRequiredPage(artifactLink: string, lang: 'es' | 'en'): string {
+export function accessRequiredPage(artifactLink: string, lang: AccessLang): string {
   const t = ACCESS_TEXT[lang];
   return (
     `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
@@ -267,7 +308,7 @@ export class HttpApp {
         return;
       }
       if (gate.status === 403) {
-        this.accessRequired(req, res, key, url.searchParams.get('lang') === 'en' ? 'en' : 'es');
+        this.accessRequired(req, res, key, accessLang(url.searchParams.get('lang'), req.headers['accept-language']));
         return;
       }
       this.generic(res, gate.status);
@@ -345,7 +386,7 @@ export class HttpApp {
    * artifact URL on this host: the path of ARTIFACT_BASE_URL (the core's edge, "exactly like a
    * browser read", by default https://<publicHost>/<bucket>) plus the key.
    */
-  private accessRequired(req: IncomingMessage, res: ServerResponse, key: string, lang: 'es' | 'en'): void {
+  private accessRequired(req: IncomingMessage, res: ServerResponse, key: string, lang: AccessLang): void {
     const link = this.plainArtifactPath(key);
     res.statusCode = 403;
     for (const [k, v] of Object.entries(ACCESS_HEADERS)) res.setHeader(k, v);

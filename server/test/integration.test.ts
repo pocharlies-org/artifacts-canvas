@@ -598,16 +598,32 @@ describe('http routes', () => {
       expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
       expect(res.headers.get('cache-control')).toBe('no-store');
       expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(res.headers.get('vary')).toBe('Accept-Language');
       const html = await res.text();
-      expect(html).toContain('<h1>Acceso necesario</h1>');
+      // English unless the URL or the browser asks for another language
+      expect(html).toContain('<html lang="en">');
+      expect(html).toContain('<h1>Access required</h1>');
       // the plain artifact link (path of ARTIFACT_BASE_URL + key), where the core's request-access form is
       expect(html).toContain('href="/artifacts/u/run/other.html"');
-      expect(html).toContain('Abrir el artifact y pedir acceso');
+      expect(html).toContain('Open the artifact and request access');
       expect(html).not.toMatch(/<script|secret|not-listed|eve@corp/);
     }
-    const en = await (await get('/_canvas/u/run/other.html?lang=en')).text();
-    expect(en).toContain('<h1>Access required</h1>');
-    expect(en).toContain('Open the artifact and request access');
+    // ?lang= first, then the browser's Accept-Language by preference, else English
+    const page = async (q: string, acceptLanguage?: string) =>
+      (await get(`/_canvas/u/run/other.html${q}`, acceptLanguage ? { headers: { 'accept-language': acceptLanguage } } : {})).text();
+    const es = await page('?lang=es');
+    expect(es).toContain('<html lang="es">');
+    expect(es).toContain('<h1>Acceso necesario</h1>');
+    expect(es).toContain('Abrir el artifact y pedir acceso');
+    const ru = await page('?lang=ru');
+    expect(ru).toContain('<html lang="ru">');
+    expect(ru).toContain('<h1>Нужен доступ</h1>');
+    expect(ru).toContain('Открыть артефакт и запросить доступ');
+    expect(await page('', 'ru-RU,ru;q=0.9,en;q=0.8')).toContain('<h1>Нужен доступ</h1>');
+    expect(await page('', 'fr-FR, de;q=0.9, es;q=0.5')).toContain('<h1>Acceso necesario</h1>');
+    expect(await page('', 'fr-FR, de;q=0.9')).toContain('<h1>Access required</h1>');
+    expect(await page('?lang=en', 'es-ES')).toContain('<h1>Access required</h1>');
+    expect(await page('?lang=fr', 'ru')).toContain('<h1>Нужен доступ</h1>');
 
     // no existence leak: another refused key gets the same page but for its own link
     const a = await (await get('/_canvas/u/run/other.html')).text();
