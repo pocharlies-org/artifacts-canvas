@@ -36,8 +36,8 @@ otherwise (no existence leak). One exception mirrors the gate: when `LOGIN_URL` 
 the gate answers `unauthenticated` (no session; not a bearer caller), the **wrapper** answers
 `302` to `LOGIN_URL` with `{rd}` = the URL-encoded original path, so a visitor who opens a
 canvas link first logs in and comes back. Frame and ws never redirect. A visitor the gate refuses
-otherwise gets, on the **wrapper**, a `403` HTML page ("Acceso necesario" / "Access required",
-`?lang=en`) that links to the plain artifact URL (the path of `ARTIFACT_BASE_URL` plus the key),
+otherwise gets, on the **wrapper**, a `403` HTML page ("Access required"; in Spanish or Russian with
+`?lang=es|ru` or a browser whose `Accept-Language` prefers one, `Vary: Accept-Language`) that links to the plain artifact URL (the path of `ARTIFACT_BASE_URL` plus the key),
 where the core explains the refusal and offers its request-access form; the page is built from
 the requested key only, so it is the same for every refused key. Frame and ws keep their plain
 `403` / `4403`.
@@ -92,12 +92,13 @@ inline element in the wrapper HTML (JSON, HTML-escaped):
 
 ```html
 <script type="application/json" id="artifacts-canvas-config">
-{"artifactPath":"runs/x/report.html","title":"Nightly report","pageWidth":980,"lang":"es","maxImageBytes":2097152}
+{"artifactPath":"runs/x/report.html","title":"Nightly report","pageWidth":980,"maxImageBytes":2097152}
 </script>
 ```
 
 Fields: `artifactPath`, `room`, `frameUrl`, `wsUrl`, `vendorUrl`, `shareUrl`, `pageWidth`,
-`title`, `lang` (`es` default, `en`), `maxImageBytes`, `maxDocBytes` (the visitor's room cap:
+`title`, `lang` (`en`, `es` or `ru`: the deployment's default language, which takes the place of the
+browser's languages; `?lang=` and the user's saved choice still win, design §6.5), `maxImageBytes`, `maxDocBytes` (the visitor's room cap:
 `MAX_DOC_BYTES`, `ANON_MAX_DOC_BYTES` for an anonymous visitor; the editor says the canvas is
 full before an image would pass it, fv8 U1), `artifactUrl` (the plain artifact on this host,
 path only: the path of `ARTIFACT_BASE_URL` plus the key, the same link the access-required page

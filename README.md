@@ -36,11 +36,12 @@ Miro-style, and the canvas keeps who drew what. It is the first plugin of
   page the chrome goes dark, black ink (the default) is drawn near-white and the highlighter is a bright fluorescent
   band over the page. A first visit opens the canvas **hidden**: the artifact
   as the original page (its own scrolling, links and buttons), with a small "✏️ Canvas · 3" pill that counts the
-  annotations, says who else is viewing and annotating ("👁 5 viendo · 2 anotando") and opens the canvas, and a
-  "Ver original" link. The choice of the "Mostrar canvas" / "Ocultar canvas" toggle is remembered per user;
+  annotations, says who else is viewing and annotating ("👁 5 viewing · 2 annotating") and opens the canvas, and a
+  "View original" link. The choice of the "Show canvas" / "Hide canvas" toggle is remembered per user;
   `?canvas=1` / `?canvas=0` force a visit. The counts never include you, but others see you by name as viewing
   while you have the artifact open, even with the canvas hidden; the counts' tooltip says so.
-- Spanish UI by default, English with `?lang=en` (or the server config).
+- **Languages**: English (default), Spanish and Russian, switchable live from the top bar (🌐). Order: `?lang=en|es|ru`,
+  then the user's saved choice, then the browser's languages, else English ([design §6.5](docs/design.md#65-languages-builders-decision-2026-11-30-do-33051)).
 
 This is a re-implementation of the behaviour of tools like tldraw, written from scratch. It contains no tldraw
 code, assets or fonts. Runtime dependencies are MIT-licensed: [Yjs](https://github.com/yjs/yjs),
@@ -79,7 +80,7 @@ visitors work on `pub/` keys. The dev core seeds the artifacts under `client/dev
 
 For client-only work (no server): `npm run dev -w client` serves the client with an in-memory dev room
 (`client/dev/yroom.ts`); open the same URL in two windows to collaborate, `?as=Your%20Name` to pick a
-development identity, `?room=x` for a separate room, `?lang=en` for English.
+development identity, `?room=x` for a separate room, `?lang=es` / `?lang=ru` for Spanish / Russian.
 
 ```sh
 npm run typecheck      # all workspaces

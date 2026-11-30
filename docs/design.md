@@ -288,6 +288,40 @@ moved over a map painted only when it changes (at most 30 times a second), and t
 While the camera moves the reporter holds the page's animation frames and pauses its running
 animations (protocol §3 "Camera motion").
 
+### 6.5 Languages (builder's decision, 2026-11-30, DO-33051)
+
+The UI is in **English** (the default), **Spanish** and **Russian**. The language is picked once at load, first that
+applies:
+
+1. `?lang=en|es|ru` in the URL (another value is ignored);
+2. the user's saved choice: `localStorage["canvas.lang"]`, written only by the selector;
+3. the `lang` of the inline wrapper config, when the service sets one (protocol §2): a deployment's default;
+4. the first supported language of `navigator.languages`, in the user's order (`es-ES` is Spanish, `fr-FR, ru` is
+   Russian, `fr-FR` alone is English);
+5. English.
+
+The **selector** is in the top bar (a `🌐 EN` pill over a native `<select>`, the languages by their own names; on a
+phone, the code alone). A choice switches the page at once, without a reload: texts built once follow through
+`msg()` (`ui/dom.ts`), texts an update function computes redraw on the editor's `lang` event, and the board redraws its
+labels. The choice is saved and the user's other tabs follow it (the `storage` event). A `?lang=` already in the URL is
+rewritten to the new language, so a reload keeps it; none is added, and the share link never carries one (links the
+canvas opens keep only a `?lang=` the URL already had, `artifact/links.ts`). Every storage access is guarded: in the
+gate's sandbox, without `allow-same-origin`, reading `localStorage` throws, and the choice then lasts the page.
+
+The access-required page of the server (protocol §1) follows `?lang=`, then `Accept-Language`, else English.
+
+- **Catalogs**: `client/src/i18n/en.ts` is the source of the keys; `es.ts` and `ru.ts` are typed `Catalog`, so a
+  missing or extra key does not compile; `t()` falls back to English, then to the key. `client/tests/i18n.test.ts`
+  checks that the three have the same keys, no empty value and the same placeholders per key, and scans `client/src`
+  for literal text in the places it reaches the user (`textContent`, `title`, `aria-label`, `placeholder`, HTML text,
+  toasts, `alert`/`confirm`, `document.title`, `h()` children).
+- **The wire does not change**: the server still names an anonymous visitor `Anónimo NNNN` (stored in the ledger); the
+  client shows it as "Anonymous NNNN" / "Anónimo NNNN" / "Аноним NNNN".
+- **Product words**: "canvas" stays in English and Spanish, as the feature's name ("Canvas" pill, "Mostrar canvas"),
+  and "artifact" in Spanish, the platform's term; Russian uses its own words, "холст" and "артефакт", which decline.
+- **Migration** from the Spanish default: a browser that prefers Spanish still opens in Spanish; links with
+  `?lang=es` keep working; a deployment that wants Spanish for everyone sets `lang: "es"` in the inline config.
+
 ## 7. Left to the builder
 
 - Front-end stack and build. Raw TS + Canvas/SVG or a small framework. The bundle is self-contained, served by the
