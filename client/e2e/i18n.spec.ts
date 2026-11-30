@@ -174,14 +174,18 @@ test('an annotations menu left open follows a language chosen in another tab', a
 });
 
 /**
- * The two top bars at mid widths (a small laptop, a tablet in landscape), with someone else in the
- * room: the left one (the title, the annotations toggle, the language) never covers the right one
- * ("Hide canvas" first), in any language, and both stay on screen (styles.css, the compact rule).
+ * The two top bars at mid widths (a small laptop, a tablet in landscape) and on a wide laptop, with
+ * someone else in the room: the left one (the title, the annotations toggle, the language) never
+ * covers the right one ("Hide canvas" first), in any language, and both stay on screen (styles.css,
+ * the compact rule). From 1367 px up the follow button shows its whole label, up to a cap: the other
+ * person's long first name ends in "…" in Russian, the whole text in its aria-label, and the title
+ * keeps its room (without the cap it was 56 px wide at 1367 px in Russian).
  */
-for (const width of [1024, 900]) {
+const FOLLOW_LONG = { en: 'Follow Maximiliano-Alejandro', es: 'Seguir a Maximiliano-Alejandro', ru: 'Следовать за участником Maximiliano-Alejandro' };
+for (const width of [1440, 1367, 1024, 900]) {
   test(`at ${width} px the annotations toggle and "Hide canvas" do not overlap, in en, es and ru`, async ({ browser }) => {
     const room = newRoom(`i18n-top-${width}`);
-    const B = await open(browser, 'Iván Pérez', room);
+    const B = await open(browser, 'Maximiliano-Alejandro Pérez', room);
     for (const l of ['en', 'es', 'ru'] as const) {
       const A = await open(browser, 'Ana Torres', room, { viewport: { width, height: 800 }, lang: l });
       const p = A.page;
@@ -211,6 +215,22 @@ for (const width of [1024, 900]) {
       expect(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="canvas-hide"]'), [h.x + h.width / 2, h.y + h.height / 2])).toBe(true);
       // the title keeps some room
       expect(boxes.title.width, l).toBeGreaterThan(60);
+      if (width > 1366) {
+        // the follow label, whole up to its cap (18em at 12.5 px): longer, it ends in "…"
+        const follow = p.getByTestId('follow');
+        const label = follow.locator('.lbl-full');
+        await expect(label).toBeVisible();
+        await expect(label).toHaveText(FOLLOW_LONG[l]);
+        await expect(follow).toHaveAttribute('aria-label', FOLLOW_LONG[l]);
+        await expect(follow).toHaveAttribute('title', FOLLOW_LONG[l]);
+        const { client, scroll, overflow } = await label.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth, overflow: getComputedStyle(el).textOverflow }));
+        expect(overflow, l).toBe('ellipsis');
+        expect(client, l).toBeLessThanOrEqual(225);
+        // Russian is the one past the cap; English and Spanish fit whole
+        expect(scroll > client, l).toBe(l === 'ru');
+        // the button is as tall as the others of the bar
+        expect(boxes.follow.height, l).toBeCloseTo(boxes.share.height, 0);
+      }
       await p.screenshot({ path: `screenshots/i18n-top-${width}-${l}.png`, clip: { x: 0, y: 0, width, height: 64 } });
       await A.close();
     }

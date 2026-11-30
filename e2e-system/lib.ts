@@ -11,6 +11,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+// the client's own catalogs and naming (plain TypeScript, no build: Playwright transpiles them), so
+// the name the suite expects cannot drift from the one the page shows
+import { DEFAULT_LANG, isLang, setLang } from '../client/src/i18n';
+import { localName } from '../client/src/model/people';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(here, '..');
@@ -196,19 +200,18 @@ export const me = (page: Page): Promise<{ id: string; name: string; anonymous: b
     return { id: m.id, name: m.name, anonymous: m.anonymous };
   });
 
-/** The word the client shows for the server's "Anónimo" in each UI language (client/src/i18n, people.anon). */
-const ANON_WORD: Record<string, string> = { en: 'Anonymous', es: 'Anónimo', ru: 'Аноним' };
-
 /**
  * The name the canvas shows for `user` in `page` (a cursor label, a name tag, the people panel). The
  * wire, the ledger and `me()` keep the server's name; the client shows an anonymous one in the
- * page's UI language (client/src/model/people.ts localName): "Anónimo 4821" reads "Anonymous 4821"
- * in English, "Аноним 4821" in Russian. The suite's browser is en-US (playwright.config.ts).
+ * page's UI language: "Anónimo 4821" reads "Anonymous 4821" in English, "Аноним 4821" in Russian.
+ * Computed with the client's localName and catalogs (people.anon) in the page's language, never a
+ * copy of them. The suite's browser is en-US (playwright.config.ts).
  */
 export async function shownName(page: Page, user: { name: string; anonymous: boolean }): Promise<string> {
   if (!user.anonymous) return user.name;
   const lang = await page.evaluate(() => document.documentElement.lang);
-  return user.name.replace(/^Anónimo(?= |$)/, ANON_WORD[lang] ?? ANON_WORD.en);
+  setLang(isLang(lang) ? lang : DEFAULT_LANG);
+  return localName(user.name, true);
 }
 
 export const wsCloses = (page: Page): Promise<number[]> =>

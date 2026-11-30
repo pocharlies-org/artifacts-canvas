@@ -282,6 +282,12 @@ body.present-mode .edge-handle, body.canvas-hidden .edge-handle { display: none 
   .topright .audience .lbl-full, .topright #follow-btn .lbl-full { display: none; }
   .topright .audience .lbl-short, .topright #follow-btn .lbl-short { display: inline; }
 }
+/* from 1367 px up the follow label is whole up to a cap that holds "Следовать за участником" and a
+   usual first name; a longer name ends in "…" (the whole text is the button's title and aria-label),
+   so the title keeps its room. e2e/i18n.spec.ts, the top bars at 1367 and 1440 px. */
+@media (min-width: 1367px) {
+  .topright #follow-btn .lbl-full { display: inline-block; max-width: 18em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+}
 
 /* ---------- narrow screens (phones) ---------- */
 @media (max-width: 760px) {
