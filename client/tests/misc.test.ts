@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as decoding from 'lib0/decoding';
 import { buildPdf } from '../src/export/pdf';
 import { encodeIdentity, MSG_IDENTITY, parseIdentity } from '../src/collab/protocol';
 import { en } from '../src/i18n/en';
 import { es } from '../src/i18n/es';
+import { ru } from '../src/i18n/ru';
 import { setLang, t } from '../src/i18n';
 import { describeHistory, firstName, formatTime, hoverLines, shortName } from '../src/model/people';
 import { sanitizePath } from '../src/config';
@@ -41,21 +42,24 @@ describe('protocol', () => {
 });
 
 describe('i18n', () => {
-  it('es and en have the same keys', () => {
-    expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
+  it('en, es and ru have the same keys (tests/i18n.test.ts checks the rest)', () => {
+    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+    expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
   });
   it('interpolates', () => {
     setLang('es');
     expect(t('app.follow', { name: 'Ana' })).toBe('Seguir a Ana');
     setLang('en');
     expect(t('app.follow', { name: 'Ana' })).toBe('Follow Ana');
-    setLang('es');
   });
 });
 
+// The mockup's lines are Spanish: these tests ask for Spanish (English is the default) and put it back.
 describe('people', () => {
+  afterEach(() => setLang('en'));
   const users = (id: string) => ({ ivan: { name: 'Iván Pérez', anonymous: false }, dan: { name: 'Ana Torres', anonymous: false } } as Record<string, { name: string; anonymous: boolean }>)[id];
   it('formats names', () => {
+    setLang('es');
     expect(shortName('Ana Torres')).toBe('Ana T.');
     expect(shortName('Anónimo 4821', true)).toBe('Anónimo 4821');
     expect(firstName('Marta Ruiz')).toBe('Marta');
@@ -67,6 +71,7 @@ describe('people', () => {
     expect(describeHistory({ t: 0, by: 'dan', verb: 'create', shapeId: 's', shapeType: 'draw', highlight: true }, users)).toBe('Ana dibujó un resaltado');
   });
   it('builds the hover card', () => {
+    setLang('es');
     const now = new Date(2026, 10, 9, 10, 20).getTime();
     const created = new Date(2026, 10, 9, 10, 14).getTime();
     const edited = new Date(2026, 10, 9, 10, 16).getTime();

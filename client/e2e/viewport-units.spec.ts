@@ -127,7 +127,7 @@ test('presentation mode shows the sections, and a follower in a smaller window g
   const B = await open(browser, 'Marta', room, { artifact: 'scroll-deck.html', viewport: { width: 1024, height: 640 } });
   await A.page.getByTestId('present').click();
   await expect.poll(() => A.page.evaluate(() => document.body.classList.contains('present-mode'))).toBe(true);
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   await expectDeckOnBoard(A.page);
   // the presenter goes to the fourth screen: its heading is on the screen, drawn
   const b = await headingOnScreen(A.page, 's4');
@@ -161,7 +161,7 @@ test("a deck's own navigation (arrow keys, scrollIntoView) moves the camera, not
   const A = await open(browser, 'Ana', room, { artifact: 'scroll-deck.html' });
   const B = await open(browser, 'Marta', room, { artifact: 'scroll-deck.html', viewport: { width: 1024, height: 640 } });
   await A.page.getByTestId('present').click();
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   await expectDeckOnBoard(A.page);
   const state = (p: Page) => p.evaluate(() => {
     const e = (window as any).__canvas.editor;

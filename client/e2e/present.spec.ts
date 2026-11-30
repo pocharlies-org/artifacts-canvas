@@ -112,7 +112,7 @@ test('the laser shows a laser cursor, the toolbar marks it, and the others see a
   await A.page.mouse.move(620, 410);
   const remote = B.page.locator('.cursor[data-testid="remote-cursor"]');
   await expect(remote).toHaveClass(/\blaser\b/);
-  await expect(remote).toContainText('Ana · láser');
+  await expect(remote).toContainText('Ana · laser');
   // pressing draws the trail they see (unchanged)
   await A.page.mouse.down();
   for (let i = 0; i < 10; i++) await A.page.mouse.move(620 + i * 12, 410 + i * 3);
@@ -166,7 +166,7 @@ test('Presentar goes fullscreen at once, asking nothing: chrome hidden, laser, b
   const A = await open(browser, 'Ana', newRoom('present-mode'), { initScript: fsProbe('none') });
   const p = A.page;
   await p.keyboard.press('e');
-  await expect(p.getByTestId('present')).toHaveAttribute('title', /pantalla completa.*siguen tu vista/);
+  await expect(p.getByTestId('present')).toHaveAttribute('title', /full screen.*follow your view/);
   await p.getByTestId('present').click();
   await expect.poll(async () => (await presentState(p)).mode).toBe(true);
   // the click is the gesture fullscreen needs: one request, inside it (refused and missing: the next tests)
@@ -178,7 +178,7 @@ test('Presentar goes fullscreen at once, asking nothing: chrome hidden, laser, b
   expect(st.presenting).toBe(true);
   expect(st.tool).toBe('laser');
   expect(st.search).toContain('present=1');
-  await expect(p.getByTestId('present-badge')).toHaveText('Presentando · Esc para salir');
+  await expect(p.getByTestId('present-badge')).toHaveText('Presenting · Esc to exit');
   await expect(p.getByTestId('present-controls')).toBeVisible();
   await expect(p.getByTestId('present-tool-laser')).toHaveClass(/\bon\b/);
   for (const id of ['toolbar', 'present', 'share', 'zoom-in', 'style-panel']) await expect(p.getByTestId(id)).toBeHidden();
@@ -283,8 +283,8 @@ test('another person follows the presenter with a banner, and is released when p
   const B = await open(browser, 'Marta', room);
   await A.page.getByTestId('present').click();
   await expect(B.page.getByTestId('banner')).toBeVisible();
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
-  await expect(B.page.getByTestId('banner-action')).toHaveText('Dejar de seguir');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
+  await expect(B.page.getByTestId('banner-action')).toHaveText('Stop following');
   // the presenter moves: B follows
   await A.page.mouse.move(700, 450);
   await A.page.mouse.wheel(0, 900);
@@ -294,8 +294,8 @@ test('another person follows the presenter with a banner, and is released when p
   await expect(A.page.getByTestId('banner')).toBeHidden();
   // "Dejar de seguir": B stays put, can follow again
   await B.page.getByTestId('banner-action').click();
-  await expect(B.page.getByTestId('banner-action')).toHaveText('Seguir');
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-action')).toHaveText('Follow');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   const bStill = await view(B.page);
   await A.page.mouse.wheel(0, 500);
   await A.page.waitForTimeout(300);
@@ -308,7 +308,7 @@ test('another person follows the presenter with a banner, and is released when p
   expect((await presentState(B.page)).following).toBeNull();
   // presenting again, then the presenter disconnects: released, no banner
   await A.page.getByTestId('present').click();
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   await A.close();
   await expect(B.page.getByTestId('banner')).toBeHidden({ timeout: 10_000 });
   expect((await presentState(B.page)).following).toBeNull();
@@ -320,7 +320,7 @@ test("the presenter's own other session follows it; the presenting session does 
   const A1 = await open(browser, 'Ana', room);
   const A2 = await open(browser, 'Ana', room); // same person, another tab or device
   await A1.page.getByTestId('present').click();
-  await expect(A2.page.getByTestId('banner-text')).toHaveText('Estás presentando en otra ventana');
+  await expect(A2.page.getByTestId('banner-text')).toHaveText('You are presenting in another window');
   await A1.page.mouse.move(700, 450);
   await A1.page.mouse.wheel(0, 700);
   await expect.poll(() => sameView(A1.page, A2.page)).toBe(true);
@@ -350,7 +350,7 @@ test('?present=1 opens in presentation mode in the page, asking nothing; the fir
   await expect.poll(async () => (await fsAsked(A.page)).asked.length).toBe(1);
   await A.page.waitForTimeout(300);
   await expectNoPrompt(A.page);
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   // the first key: fullscreen, asked from inside its keydown, and the key's own job (the interact tool)
   await A.page.keyboard.press('i');
   await expect.poll(async () => (await presentState(A.page)).how).toBe('fullscreen');
@@ -540,7 +540,7 @@ test('presenting, → ↓ Page Down Space and ← ↑ Page Up ⇧Space step the 
   const A = await open(browser, 'Ana', room, { artifact: 'slide-deck.html', query: { present: '1' }, initScript: fsProbe('first') });
   const p = A.page;
   await expect.poll(async () => (await presentState(p)).mode).toBe(true);
-  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana está presentando');
+  await expect(B.page.getByTestId('banner-text')).toHaveText('Ana is presenting');
   await expect.poll(() => slideAtTop(p)).toBe(1);
   const step = async (key: string, slide: number) => {
     await p.keyboard.press(key);

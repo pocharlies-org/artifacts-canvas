@@ -48,14 +48,14 @@ test('attribution: names, counts, tags, hover card and history are right', async
   await B.page.mouse.down();
   await B.page.mouse.move(500, 470, { steps: 5 });
   await B.page.mouse.up();
-  await expect(A.page.getByTestId('history-entry').first()).toContainText('Marta movió un rectángulo de Ana');
+  await expect(A.page.getByTestId('history-entry').first()).toContainText('Marta moved a rectangle by Ana');
   await A.page.keyboard.press('v');
   await A.page.mouse.move(800, 520);
   await A.page.mouse.move(500, 470);
   const card = A.page.getByTestId('hovercard');
   await expect(card).toBeVisible();
-  await expect(card).toContainText('Rectángulo · dibujado por Ana');
-  await expect(card).toContainText('editado por Marta');
+  await expect(card).toContainText('Rectangle · drawn by Ana');
+  await expect(card).toContainText('edited by Marta');
 
   // the eye toggle hides Marta's shapes in my view only
   await showSide(A.page, 'left'); // the people panel comes at its screen edge (ui/chrome.ts)
@@ -80,7 +80,7 @@ test('sticky note text syncs while typing', async ({ browser }) => {
   await A.page.keyboard.type('¿Coincide con el cambio de nodo?');
   await expect.poll(async () => (await shapes(B.page)).find((s) => s.type === 'note')?.text).toBe('¿Coincide con el cambio de nodo?');
   // B sees "writing a note" next to A's cursor
-  await expect(B.page.getByTestId('remote-cursor')).toContainText('escribiendo nota');
+  await expect(B.page.getByTestId('remote-cursor')).toContainText('writing a note');
   await A.page.keyboard.press('Escape');
   await expect(B.page.locator('svg.shapes g[data-shape-type="note"] text')).toContainText('Coincide');
   // B edits the same note; A sees it
@@ -152,7 +152,7 @@ test('the laser pointer is live for others and never stored', async ({ browser }
   await A.page.mouse.down();
   for (let i = 0; i < 15; i++) await A.page.mouse.move(500 + i * 12, 300 + i * 4);
   await expect(B.page.getByTestId('laser-dot')).toHaveCount(1);
-  await expect(B.page.locator('svg.laser')).toContainText('láser · Ana');
+  await expect(B.page.locator('svg.laser')).toContainText('laser · Ana');
   await A.page.mouse.up();
   expect(await shapes(A.page)).toHaveLength(0);
   expect(await A.page.evaluate(() => (window as any).__canvas.ydoc.getMap('shapes').size)).toBe(0);
@@ -172,7 +172,7 @@ test('Presentar: the others follow the presenter until they pan themselves', asy
   const B = await open(browser, 'Marta', room);
   await A.page.getByTestId('present').click();
   await expect(A.page.getByTestId('present-badge')).toBeVisible();
-  await expect(B.page.getByTestId('banner')).toContainText('Ana está presentando');
+  await expect(B.page.getByTestId('banner')).toContainText('Ana is presenting');
   // presenter scrolls and zooms (the zoom buttons are hidden while presenting: the keyboard)
   await A.page.mouse.move(700, 450);
   await A.page.mouse.wheel(0, 900);
@@ -189,7 +189,7 @@ test('Presentar: the others follow the presenter until they pan themselves', asy
   // B pans: stops following; the banner still says who presents and offers to follow again
   await B.page.mouse.move(700, 450);
   await B.page.mouse.wheel(0, 300);
-  await expect(B.page.getByTestId('banner-action')).toHaveText('Seguir');
+  await expect(B.page.getByTestId('banner-action')).toHaveText('Follow');
   const bBefore = await camera(B.page);
   await A.page.mouse.wheel(0, 600);
   await A.page.waitForTimeout(300);

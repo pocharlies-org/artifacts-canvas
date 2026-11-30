@@ -47,8 +47,8 @@ test('a first visit opens hidden; the toggle shows and hides the canvas and is r
   for (const id of ['toolbar', 'present', 'style-panel', 'annotations-toggle']) await expect(p.getByTestId(id)).toBeHidden();
   await expect(p.getByTestId('canvas-show')).toBeVisible();
   await expect(p.getByTestId('canvas-show')).toHaveText('✏️ Canvas');
-  await expect(p.getByTestId('canvas-show')).toHaveAttribute('aria-label', 'Mostrar canvas');
-  await expect(p.getByTestId('canvas-original')).toHaveText('Ver original');
+  await expect(p.getByTestId('canvas-show')).toHaveAttribute('aria-label', 'Show canvas');
+  await expect(p.getByTestId('canvas-original')).toHaveText('View original');
   await expect(p.getByTestId('canvas-original')).toHaveAttribute('href', '/_canvas/_/frame/sample-report.html?raw=1');
   expect(s.pref['artifacts-canvas:canvas:dev:Ana']).toBeUndefined();
   // shown
@@ -115,7 +115,7 @@ test('hidden: the pill counts the annotations live, says who else is viewing and
   const H = await open(browser, 'Ana', room, { query: { canvas: '0' } });
   const B = await open(browser, 'Marta', room);
   await expect(H.page.getByTestId('canvas-show')).toHaveText('✏️ Canvas');
-  await expect(H.page.getByTestId('canvas-people')).toHaveText('👁 1 viendo · 1 anotando');
+  await expect(H.page.getByTestId('canvas-people')).toHaveText('👁 1 viewing · 1 annotating');
   await B.page.keyboard.press('d');
   for (let i = 0; i < 3; i++) await drawStroke(B.page, wave(420, 300 + i * 80, 12, 14));
   await expect(H.page.getByTestId('canvas-show')).toHaveText('✏️ Canvas · 3');
@@ -131,7 +131,7 @@ test('hidden: the pill counts the annotations live, says who else is viewing and
   await expect(B.page.getByTestId('remote-cursor')).toHaveCount(0);
   // Marta hides hers too: she still views, nobody annotates
   await B.page.getByTestId('canvas-hide').click();
-  await expect(H.page.getByTestId('canvas-people')).toHaveText('👁 1 viendo');
+  await expect(H.page.getByTestId('canvas-people')).toHaveText('👁 1 viewing');
   // she leaves: nobody else is here
   await B.close();
   await expect(H.page.getByTestId('canvas-people')).toBeHidden();

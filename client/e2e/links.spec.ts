@@ -91,7 +91,7 @@ test('interact tool: an anchor scrolls the canvas to its target; data: and javas
   await expect.poll(async () => Math.round((await frameOf(A.page).locator('#top').boundingBox())!.y)).toBeLessThan(140);
   // data: never navigates anything
   await frameOf(A.page).locator('#data').click();
-  await expect(A.page.getByTestId('toast')).toHaveText('Ese enlace no se puede abrir desde el lienzo.');
+  await expect(A.page.getByTestId('toast')).toHaveText('That link cannot be opened from the canvas.');
   await A.page.waitForTimeout(300);
   expect(A.page.url()).toBe(before);
   await expect.poll(() => frameTitle(A.page)).toBe('Links test page');

@@ -18,9 +18,11 @@ export function newRoom(prefix: string): string {
  * room is joined well before the page's load event; `holdIdentityMs` holds the relay's identity
  * message (its first) back that many ms, so the room's presence reaches the tab before its identity.
  */
-export async function open(browser: Browser, name: string, room: string, opts: { artifact?: string; viewport?: { width: number; height: number }; lang?: string; deviceScaleFactor?: number; prodCsp?: boolean; query?: Record<string, string>; mobile?: boolean; initScript?: string; firstVisit?: boolean; colorScheme?: 'light' | 'dark'; fit?: boolean; hash?: string; delayFrame?: number; holdIdentityMs?: number } = {}): Promise<Opened> {
+export async function open(browser: Browser, name: string, room: string, opts: { artifact?: string; viewport?: { width: number; height: number }; lang?: string; locale?: string; deviceScaleFactor?: number; prodCsp?: boolean; query?: Record<string, string>; mobile?: boolean; initScript?: string; firstVisit?: boolean; colorScheme?: 'light' | 'dark'; fit?: boolean; hash?: string; delayFrame?: number; holdIdentityMs?: number } = {}): Promise<Opened> {
   const ctx = await browser.newContext({
     viewport: opts.viewport ?? { width: 1440, height: 900 }, deviceScaleFactor: opts.deviceScaleFactor, acceptDownloads: true,
+    // the browser's language picks the UI language (i18n resolveLang): English unless a spec asks
+    locale: opts.locale ?? 'en-US',
     ...(opts.colorScheme ? { colorScheme: opts.colorScheme } : {}),
     ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}),
   });

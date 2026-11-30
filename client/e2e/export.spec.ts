@@ -253,7 +253,7 @@ test('export keeps the artifact when one of its images fails to load, and warns 
   const green = await colorBox(page, buf, [0x2b, 0x8a, 0x3e], 4);
   expect(green.n).toBeGreaterThan(600 * 300 * 1.5 * 1.5 * 0.9);
   expect(green.x1 - green.x0).toBeGreaterThan(600 * 1.5 - 6);
-  await expect(page.getByTestId('toast')).toHaveText('Exportado, pero parte de la página no se ha podido capturar (imágenes que no cargan): queda en blanco.');
+  await expect(page.getByTestId('toast')).toHaveText('Exported, but part of the page could not be captured (images that do not load): it is left blank.');
   await A.close();
 });
 

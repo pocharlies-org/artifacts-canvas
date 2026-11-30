@@ -29,7 +29,7 @@ test('every tool creates its shape, with its shortcut', async ({ browser }) => {
 
   await p.keyboard.press('f');
   await dragBox(p, 700, 150, 1000, 300);
-  expect(await last()).toMatchObject({ type: 'frame', name: 'Marco 1' });
+  expect(await last()).toMatchObject({ type: 'frame', name: 'Frame 1' });
 
   for (const [key, geo] of [['r', 'rectangle'], ['o', 'ellipse']] as const) {
     await p.keyboard.press(key);
@@ -203,16 +203,24 @@ test('camera: space-pan, hand, zoom buttons, zoom to fit, minimap, annotations t
   await p.getByTestId('annotations-toggle').click();
   await p.getByTestId('annotations-hide').click();
   await expect(p.locator('svg.shapes')).toBeHidden();
-  await expect(p.getByTestId('annotations-toggle')).toContainText('Anotaciones: ocultas');
+  await expect(p.getByTestId('annotations-toggle')).toContainText('Annotations: hidden');
   await p.getByTestId('annotations-toggle').click();
   await p.getByTestId('annotations-show').click();
   await expect(p.locator('svg.shapes')).toBeVisible();
   await A.close();
 });
 
-test('English UI is available', async ({ browser }) => {
-  const A = await open(browser, 'Ana', newRoom('en'), { lang: 'en' });
+test('English by default; Spanish and Russian with ?lang=', async ({ browser }) => {
+  const A = await open(browser, 'Ana', newRoom('en'));
   await expect(A.page.getByTestId('present')).toHaveText('▶ Present');
   await expect(A.page.getByTestId('live')).toHaveText('Live');
   await A.close();
+  const B = await open(browser, 'Bea', newRoom('es'), { lang: 'es' });
+  await expect(B.page.getByTestId('present')).toHaveText('▶ Presentar');
+  await expect(B.page.getByTestId('live')).toHaveText('En directo');
+  await B.close();
+  const C = await open(browser, 'Carl', newRoom('ru'), { lang: 'ru' });
+  await expect(C.page.getByTestId('present')).toHaveText('▶ Показ');
+  await expect(C.page.getByTestId('live')).toHaveText('Онлайн');
+  await C.close();
 });

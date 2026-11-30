@@ -140,8 +140,8 @@ const OTHERS = ['Ana López', 'Bea Ruiz', 'Carl Ortiz', 'Dora Gil', 'Eva Martín
 const shownAvatars = (p: Page) => p.locator('[data-testid="avatars"] .av:not(.more)').filter({ visible: true })
   .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.user!));
 const chip = (p: Page) => p.getByTestId('avatars-more');
-/** The names in the chip's label: "Y 3 más: Dora Gil, Eva Martín, Fran Soto". */
-const chipNames = async (p: Page) => ((await chip(p).getAttribute('aria-label')) ?? '').replace(/^Y \d+ más: /, '').split(', ').sort();
+/** The names in the chip's label: "And 3 more: Dora Gil, Eva Martín, Fran Soto". */
+const chipNames = async (p: Page) => ((await chip(p).getAttribute('aria-label')) ?? '').replace(/^And \d+ more: /, '').split(', ').sort();
 
 async function topBarFits(p: Page, vp: { width: number; height: number }) {
   const present = (await p.getByTestId('present').boundingBox())!;
@@ -158,7 +158,7 @@ async function topBarFits(p: Page, vp: { width: number; height: number }) {
   await expect(p.getByTestId('canvas-hide')).toBeVisible();
   await expect(p.getByTestId('audience')).toBeVisible();
   await expect(p.getByTestId('follow')).toBeVisible();
-  await expect(p.getByTestId('follow')).toHaveAttribute('aria-label', 'Seguir a…');
+  await expect(p.getByTestId('follow')).toHaveAttribute('aria-label', 'Follow…');
 }
 
 for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
@@ -189,7 +189,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
     await expect(ana.page.locator('[data-testid="avatars"] .av.more').filter({ visible: true })).toHaveText(['+1']);
     await expect(chip(ana.page)).toBeHidden();
     await expect(ana.page.getByTestId('follow').locator('.lbl-full')).toBeVisible(); // the label, not the icon
-    await expect(ana.page.getByTestId('follow').locator('.lbl-full')).toHaveText('Seguir a…');
+    await expect(ana.page.getByTestId('follow').locator('.lbl-full')).toHaveText('Follow…');
     await expect(ana.page.getByTestId('follow').locator('.lbl-short')).toBeHidden();
 
     // the chip opens the people panel, where "Ahora aquí" lists all six

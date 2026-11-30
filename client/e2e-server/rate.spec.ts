@@ -256,7 +256,7 @@ test.describe('after a 4429', () => {
     expect(waiting.status).not.toBe('closed');
     expect(waiting.readOnly).toBe(false);
     expect(waiting.notice).toBe('rate-limited');
-    expect(waiting.banner).toBe('Demasiados cambios seguidos: el servidor ha pausado la conexión. Se reconecta sola en unos segundos y tus cambios se conservan.');
+    expect(waiting.banner).toBe('Too many changes in a row: the server paused the connection. It reconnects by itself in a few seconds, and your changes are kept.');
     expect(waiting.retryAt).not.toBeNull();
     await waitFor(async () => (await a.page.evaluate(() => (window as unknown as W).__canvas.editor.status)) === 'synced', 15_000, 'joined again');
     const elapsed = Date.now() - t0;

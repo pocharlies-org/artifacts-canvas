@@ -35,7 +35,7 @@ test('deleting images frees the room: full, then "wait a moment" right after the
   expect(first && second).toBeTruthy();
   // a third does not fit
   expect(await insert('C')).toBeNull();
-  expect(await toast()).toBe('El lienzo está lleno: esta imagen superaría su tamaño máximo (1.00 MB). Borra algo antes.');
+  expect(await toast()).toBe('The canvas is full: this image would take it past its maximum size (1.00 MB). Delete something first.');
 
   // delete both: their data goes with them
   await a.page.evaluate(([x, y]) => {
@@ -47,7 +47,7 @@ test('deleting images frees the room: full, then "wait a moment" right after the
   expect(left).toBe(0);
   // right after the delete the server still counts the data until its next save: wait a moment
   expect(await insert('C')).toBeNull();
-  expect(await toast()).toBe('Se está liberando el espacio de lo que acabas de borrar. Vuelve a intentarlo en unos segundos.');
+  expect(await toast()).toBe('The space of what you just deleted is being freed. Try again in a few seconds.');
 
   await a.page.waitForTimeout(10_500);
   const third = await insert('C');

@@ -135,15 +135,15 @@ test('three sessions, one shown and two hidden: every tab counts the others righ
 
   // hidden tabs: the two others view, and one of them (Ana) annotates
   for (const p of [bea.page, carl.page]) {
-    await expect(pill(p)).toHaveText('👁 2 viendo · 1 anotando');
+    await expect(pill(p)).toHaveText('👁 2 viewing · 1 annotating');
     await expect(pill(p)).toHaveAttribute('data-viewing', '2');
     await expect(pill(p)).toHaveAttribute('data-annotating', '1');
-    await expect(pill(p)).toHaveAttribute('title', /Tú no cuentas/);
+    await expect(pill(p)).toHaveAttribute('title', /You are not counted/);
     // and it says that the others see this user as viewing, the canvas hidden or not
-    await expect(pill(p)).toHaveAttribute('title', /Los demás te ven como «viendo» mientras tengas abierto el artefacto, aunque ocultes el canvas\./);
+    await expect(pill(p)).toHaveAttribute('title', /Others see you as viewing while this artifact is open, even with the canvas hidden\./);
   }
   // the shown tab: the same count in the top bar (Bea and Carl view, nobody else annotates)
-  await expect(barText(ana.page)).toHaveText('👁 2 viendo');
+  await expect(barText(ana.page)).toHaveText('👁 2 viewing');
   await expect(bar(ana.page)).toHaveAttribute('data-annotating', '0');
   // and its panel lists them as viewers, apart from annotators
   await expect.poll(() => here(ana.page)).toEqual(['Bea:viewing', 'Carl:viewing']);
@@ -170,25 +170,25 @@ test('three sessions, one shown and two hidden: every tab counts the others righ
 
   // a second tab of Bea, hidden: still one person
   const bea2 = await open(browser, 'Bea', room, { query: { canvas: '0' } });
-  await expect(pill(bea2.page)).toHaveText('👁 2 viendo · 1 anotando');
+  await expect(pill(bea2.page)).toHaveText('👁 2 viewing · 1 annotating');
   await ana.page.waitForTimeout(300);
-  await expect(barText(ana.page)).toHaveText('👁 2 viendo');
-  await expect(pill(carl.page)).toHaveText('👁 2 viendo · 1 anotando');
+  await expect(barText(ana.page)).toHaveText('👁 2 viewing');
+  await expect(pill(carl.page)).toHaveText('👁 2 viewing · 1 annotating');
   // Bea shows the canvas in one of them: she annotates, whatever her other tab does
   await bea2.page.getByTestId('canvas-show').click();
-  await expect(barText(ana.page)).toHaveText('👁 2 viendo · 1 anotando');
-  await expect(pill(carl.page)).toHaveText('👁 2 viendo · 2 anotando');
-  await expect(pill(bea.page)).toHaveText('👁 2 viendo · 1 anotando'); // Ana and Carl; Bea's own tabs never count
+  await expect(barText(ana.page)).toHaveText('👁 2 viewing · 1 annotating');
+  await expect(pill(carl.page)).toHaveText('👁 2 viewing · 2 annotating');
+  await expect(pill(bea.page)).toHaveText('👁 2 viewing · 1 annotating'); // Ana and Carl; Bea's own tabs never count
   await expect.poll(() => here(ana.page)).toEqual(['Bea:annotating', 'Carl:viewing']);
 
-  // English, and someone leaving
-  const dora = await open(browser, 'Dora', room, { query: { canvas: '0', lang: 'en' } });
-  await expect(pill(dora.page)).toHaveText('👁 3 viewing · 2 annotating');
-  await expect(pill(dora.page)).toHaveAttribute('title', /You are not counted/);
-  await expect(pill(dora.page)).toHaveAttribute('title', /Others see you as viewing while this artifact is open, even with the canvas hidden\./);
+  // Spanish (?lang=es), and someone leaving
+  const dora = await open(browser, 'Dora', room, { query: { canvas: '0', lang: 'es' } });
+  await expect(pill(dora.page)).toHaveText('👁 3 viendo · 2 anotando');
+  await expect(pill(dora.page)).toHaveAttribute('title', /Tú no cuentas/);
+  await expect(pill(dora.page)).toHaveAttribute('title', /Los demás te ven como «viendo» mientras tengas abierto el artifact, aunque ocultes el canvas\./);
   await carl.close();
-  await expect(pill(dora.page)).toHaveText('👁 2 viewing · 2 annotating');
-  await expect(barText(ana.page)).toHaveText('👁 2 viendo · 1 anotando'); // Bea and Dora
+  await expect(pill(dora.page)).toHaveText('👁 2 viendo · 2 anotando');
+  await expect(barText(ana.page)).toHaveText('👁 2 viewing · 1 annotating'); // Bea and Dora
 
   for (const o of [ana, bea, bea2, dora]) await o.close();
 });

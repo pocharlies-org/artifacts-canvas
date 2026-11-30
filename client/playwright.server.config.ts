@@ -15,5 +15,7 @@ export default defineConfig({
   use: {
     headless: true,
     viewport: { width: 1440, height: 900 },
+    // the UI follows the browser's language: the suite runs in English whatever the machine's locale
+    locale: 'en-US',
   },
 });
