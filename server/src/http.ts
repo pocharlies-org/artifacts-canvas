@@ -75,6 +75,20 @@ function accessLangOf(tag: string | null | undefined): AccessLang | null {
 }
 
 /**
+ * The weight of one Accept-Language entry's parameters (RFC 9110 §12.4.2): `q` in any case, spaces
+ * allowed around `=`, clamped to 0..1; none is 1, and one that is not a number counts as 0 (skipped).
+ */
+function qOf(params: string[]): number {
+  for (const p of params) {
+    const m = /^\s*q\s*=\s*(.*?)\s*$/i.exec(p);
+    if (!m) continue;
+    const q = m[1] === '' ? NaN : Number(m[1]);
+    return Number.isFinite(q) ? Math.min(1, Math.max(0, q)) : 0;
+  }
+  return 1;
+}
+
+/**
  * The language of the access-required page, as the client resolves its own (client/src/i18n
  * resolveLang) minus the saved choice, which lives in the browser's storage: `?lang=en|es|ru`, else
  * the first supported language of Accept-Language by preference (q), else English.
@@ -86,9 +100,7 @@ export function accessLang(explicit: string | null, acceptLanguage: string | und
     .split(',')
     .map((part, i) => {
       const [tag, ...params] = part.split(';');
-      const qp = params.map((x) => x.trim()).find((x) => x.startsWith('q='));
-      const q = qp ? Number(qp.slice(2)) : 1;
-      return { tag: tag.trim(), q: Number.isFinite(q) ? q : 0, i };
+      return { tag: tag.trim(), q: qOf(params), i };
     })
     .filter((x) => x.tag && x.q > 0)
     .sort((a, b) => b.q - a.q || a.i - b.i);

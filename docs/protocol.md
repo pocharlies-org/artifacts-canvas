@@ -97,8 +97,9 @@ inline element in the wrapper HTML (JSON, HTML-escaped):
 ```
 
 Fields: `artifactPath`, `room`, `frameUrl`, `wsUrl`, `vendorUrl`, `shareUrl`, `pageWidth`,
-`title`, `lang` (`en`, `es` or `ru`: the deployment's default language, which takes the place of the
-browser's languages; `?lang=` and the user's saved choice still win, design §6.5), `maxImageBytes`, `maxDocBytes` (the visitor's room cap:
+`title`, `lang` (`en`, `es` or `ru`: a deployment's default language, which takes the place of the
+browser's languages; `?lang=` and the user's saved choice still win, design §6.5. The client accepts it
+for future deployments; this server does not send it yet, it has no setting for it), `maxImageBytes`, `maxDocBytes` (the visitor's room cap:
 `MAX_DOC_BYTES`, `ANON_MAX_DOC_BYTES` for an anonymous visitor; the editor says the canvas is
 full before an image would pass it, fv8 U1), `artifactUrl` (the plain artifact on this host,
 path only: the path of `ARTIFACT_BASE_URL` plus the key, the same link the access-required page

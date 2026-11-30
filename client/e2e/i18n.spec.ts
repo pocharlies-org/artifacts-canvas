@@ -134,6 +134,90 @@ test('a tab opened with ?lang= keeps its language when another tab picks one, an
   await A.close();
 });
 
+test('a tab with an invalid ?lang= follows another tab\'s choice, and the parameter goes from its URL (not rewritten)', async ({ browser }) => {
+  const A = await open(browser, 'Ana', newRoom('i18n-tabs-invalid'));
+  const invalid = await A.page.context().newPage();
+  const url = new URL(A.page.url());
+  url.searchParams.set('lang', 'fr');
+  await invalid.goto(url.toString());
+  await ready(invalid);
+  // resolveLang skips "fr": the browser's English
+  await expectChrome(invalid, 'en');
+  await A.page.getByTestId('lang-select').selectOption('ru');
+  await expectChrome(invalid, 'ru');
+  const after = new URL(invalid.url());
+  expect(after.searchParams.has('lang')).toBe(false);
+  // the rest of the URL is kept
+  expect(after.searchParams.get('room')).toBe(url.searchParams.get('room'));
+  expect(after.searchParams.get('canvas')).toBe('1');
+  // so it is not pinned: the next choice of another tab reaches it too
+  await A.page.getByTestId('lang-select').selectOption('es');
+  await expectChrome(invalid, 'es');
+  expect(new URL(invalid.url()).searchParams.has('lang')).toBe(false);
+  await A.close();
+});
+
+test('an annotations menu left open follows a language chosen in another tab', async ({ browser }) => {
+  const A = await open(browser, 'Ana', newRoom('i18n-menu'));
+  const other = await A.page.context().newPage();
+  await other.goto(A.page.url());
+  await ready(other);
+  await other.getByTestId('annotations-toggle').click();
+  await expect(other.getByTestId('annotations-show')).toHaveText('Show annotations');
+  await A.page.getByTestId('lang-select').selectOption('ru');
+  await expectChrome(other, 'ru');
+  // still open, in Russian
+  await expect(other.getByTestId('annotations-show')).toBeVisible();
+  await expect(other.getByTestId('annotations-show')).toHaveText('Показать пометки');
+  await expect(other.getByTestId('annotations-hide')).toHaveText('Скрыть пометки');
+  await A.close();
+});
+
+/**
+ * The two top bars at mid widths (a small laptop, a tablet in landscape), with someone else in the
+ * room: the left one (the title, the annotations toggle, the language) never covers the right one
+ * ("Hide canvas" first), in any language, and both stay on screen (styles.css, the compact rule).
+ */
+for (const width of [1024, 900]) {
+  test(`at ${width} px the annotations toggle and "Hide canvas" do not overlap, in en, es and ru`, async ({ browser }) => {
+    const room = newRoom(`i18n-top-${width}`);
+    const B = await open(browser, 'Iván Pérez', room);
+    for (const l of ['en', 'es', 'ru'] as const) {
+      const A = await open(browser, 'Ana Torres', room, { viewport: { width, height: 800 }, lang: l });
+      const p = A.page;
+      await expectChrome(p, l);
+      await expect(p.getByTestId('avatars').locator('.av')).toHaveCount(2);
+      const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
+      for (const id of ['title', 'live', 'annotations-toggle', 'lang', 'canvas-hide', 'follow', 'present', 'share', 'export']) {
+        const b = (await p.getByTestId(id).boundingBox())!;
+        expect(b, `${l} ${id}`).not.toBeNull();
+        // inside the viewport
+        expect(b.x, `${l} ${id}`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `${l} ${id}`).toBeLessThanOrEqual(width);
+        expect(b.y, `${l} ${id}`).toBeGreaterThanOrEqual(0);
+        boxes[id] = b;
+      }
+      const apart = (a: string, b: string) => boxes[a].x + boxes[a].width <= boxes[b].x || boxes[b].x + boxes[b].width <= boxes[a].x
+        || boxes[a].y + boxes[a].height <= boxes[b].y || boxes[b].y + boxes[b].height <= boxes[a].y;
+      for (const left of ['title', 'live', 'annotations-toggle', 'lang']) {
+        for (const right of ['canvas-hide', 'follow', 'present', 'share', 'export']) expect(apart(left, right), `${l}: ${left} over ${right}`).toBe(true);
+      }
+      // the whole left bar ends before the right one starts
+      const tl = (await p.locator('.panel.topleft').boundingBox())!;
+      const tr = (await p.locator('.panel.topright').boundingBox())!;
+      expect(tl.x + tl.width, l).toBeLessThanOrEqual(tr.x);
+      // and a click on the middle of "Hide canvas" lands on it, not on the bar above
+      const h = boxes['canvas-hide'];
+      expect(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="canvas-hide"]'), [h.x + h.width / 2, h.y + h.height / 2])).toBe(true);
+      // the title keeps some room
+      expect(boxes.title.width, l).toBeGreaterThan(60);
+      await p.screenshot({ path: `screenshots/i18n-top-${width}-${l}.png`, clip: { x: 0, y: 0, width, height: 64 } });
+      await A.close();
+    }
+    await B.close();
+  });
+}
+
 test('keys on the focused selector pick a language; the canvas shortcuts leave them alone', async ({ browser }) => {
   const A = await open(browser, 'Ana', newRoom('i18n-keys'));
   const p = A.page;

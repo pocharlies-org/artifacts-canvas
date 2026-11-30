@@ -16,6 +16,9 @@ export default defineConfig({
   outputDir: '../client/test-results/system',
   use: {
     headless: true,
+    // the canvas UI follows the browser's language (client/src/i18n resolveLang): English on any
+    // machine. It applies to the contexts the specs make with browser.newContext() too (lib.ts).
+    locale: 'en-US',
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',
   },

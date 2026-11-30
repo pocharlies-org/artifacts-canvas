@@ -14,7 +14,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import * as Y from 'yjs';
 import {
   ACL_CACHE_SECONDS, BASE, CORE_DIR, RECHECK_SECONDS, USERS, container, editorReady, mc, mcBytes, me,
-  newContext, openWithLogin, publish, shapes, waitFor, wsCloseCode, wsCloses, type Published,
+  newContext, openWithLogin, publish, shapes, shownName, waitFor, wsCloseCode, wsCloses, type Published,
 } from './lib';
 
 test.describe.configure({ mode: 'serial' });
@@ -185,7 +185,12 @@ test('c. anonymous draws on a pub/ canvas as "Anónimo NNNN"; anonymous is refus
   await editorReady(pb);
   await waitFor(async () => (await shapes(pb)).length === 1, 8_000, 'stroke at the second anonymous visitor');
   await pa.mouse.move(700, 300, { steps: 4 });
-  await expect(pb.locator('.cursors .cursor .lbl', { hasText: anon.name })).toBeVisible({ timeout: 8_000 });
+  // the wire name stays "Anónimo NNNN" (above); the label is in pb's UI language, English here
+  // (playwright.config.ts locale en-US): "Anonymous NNNN", the number kept
+  expect(await pb.evaluate(() => document.documentElement.lang)).toBe('en');
+  const label = await shownName(pb, anon);
+  expect(label).toBe(anon.name.replace(/^Anónimo/, 'Anonymous'));
+  await expect(pb.locator('.cursors .cursor .lbl', { hasText: label })).toBeVisible({ timeout: 8_000 });
 
   // anonymous on the u/ artifact: the wrapper sends to login (never serves the page)...
   const r = await pa.request.get(priv.canvas, { maxRedirects: 0 });

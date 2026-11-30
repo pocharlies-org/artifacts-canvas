@@ -35,9 +35,15 @@ export function buildChrome(ed: Editor, root: HTMLElement, visibility?: Visibili
 
   const people = peoplePanel(ed);
   const style = stylePanel(ed);
+  const right = topRight(ed, visibility);
+  // the top-left bar keeps clear of the top-right one at any width and in any language: its title
+  // takes what is left (styles.css, --topright-w; a phone puts the right bar on a row of its own)
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => root.style.setProperty('--topright-w', `${Math.ceil(right.getBoundingClientRect().width)}px`)).observe(right);
+  }
   root.append(
     topLeft(ed),
-    topRight(ed, visibility),
+    right,
     people,
     style,
     ...autoHideSides(ed, people, style),
@@ -68,6 +74,10 @@ function topLeft(ed: Editor): HTMLElement {
   annBtn.addEventListener('click', () => {
     renderMenu();
     menu.classList.toggle('open');
+  });
+  // a language chosen while the menu is open (in another tab): its items in the new one
+  ed.on('lang', () => {
+    if (menu.classList.contains('open')) renderMenu();
   });
   const update = () => {
     title.textContent = ed.frame.title || ed.cfg.title || ed.cfg.artifactPath || t('app.untitled');
@@ -180,6 +190,14 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
     presentBtn.textContent = ed.presenting ? t('app.present.stop') : t('app.present');
     presentBtn.classList.toggle('on', ed.presenting);
   };
+  // the people to follow, by name ("Anonymous 4821" is in the UI language)
+  const renderFollowMenu = (o: ReturnType<typeof others>) => {
+    clear(followMenu);
+    for (const p of o) {
+      followMenu.append(h('button', { class: 'menu-item', onclick: () => { ed.follow(p.id); followMenu.classList.remove('open'); } },
+        h('span', { class: 'dot', style: `background:${p.color}` }), ` ${localName(p.name, p.anonymous)}`));
+    }
+  };
   followBtn.addEventListener('click', () => {
     if (ed.followingUserId) {
       ed.stopFollowing();
@@ -190,12 +208,11 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
       ed.follow(o[0].id);
       return;
     }
-    clear(followMenu);
-    for (const p of o) {
-      followMenu.append(h('button', { class: 'menu-item', onclick: () => { ed.follow(p.id); followMenu.classList.remove('open'); } },
-        h('span', { class: 'dot', style: `background:${p.color}` }), ` ${localName(p.name, p.anonymous)}`));
-    }
+    renderFollowMenu(o);
     followMenu.classList.toggle('open');
+  });
+  ed.on('lang', () => {
+    if (followMenu.classList.contains('open')) renderFollowMenu(others());
   });
   // fullscreen needs this click: startPresentation asks for it inside the gesture
   presentBtn.addEventListener('click', () => (ed.presenting ? stopPresentation(ed) : startPresentation(ed)));

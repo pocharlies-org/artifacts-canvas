@@ -9,7 +9,7 @@ import {
 } from '../src/i18n';
 import { resolveConfig } from '../src/config';
 import { describeHistory, displayUser, firstName, formatTime, formatTimeVerbose, hoverLines, initials, localName, shortName } from '../src/model/people';
-import { langFromOtherTab } from '../src/ui/lang';
+import { langFromOtherTab, langOnRestore, urlForLang } from '../src/ui/lang';
 import { boldNames } from '../src/render/overlay';
 
 /**
@@ -53,7 +53,9 @@ describe('t()', () => {
     setLang('es');
     expect(t('app.follow', { name: 'Ana' })).toBe('Seguir a Ana');
     setLang('ru');
-    expect(t('app.follow', { name: 'Ana' })).toBe('Следовать за: Ana');
+    // the name in apposition to a noun that takes the case: never declined (ru.ts, notes)
+    expect(t('app.follow', { name: 'Ana' })).toBe('Следовать за участником Ana');
+    expect(t('app.following', { name: 'Аноним 4821' })).toBe('Вы следуете за участником Аноним 4821');
     setLang('en');
     expect(t('app.follow', { name: 'Ana' })).toBe('Follow Ana');
   });
@@ -156,6 +158,40 @@ describe('langFromOtherTab: a choice saved in another tab', () => {
   });
 });
 
+describe('urlForLang: the URL of a page switched to a language', () => {
+  it('a valid ?lang= is rewritten to the new language, the rest of the query kept', () => {
+    expect(urlForLang('?lang=es', 'ru')).toBe('?lang=ru');
+    expect(urlForLang('?room=x&lang=EN&canvas=1', 'es')).toBe('?room=x&lang=es&canvas=1');
+    expect(urlForLang('?lang=es-ES', 'es')).toBe('?lang=es');
+  });
+  it('an invalid ?lang= is removed, not rewritten (it would pin the tab to a language its URL never named)', () => {
+    expect(urlForLang('?lang=fr', 'ru')).toBe('');
+    expect(urlForLang('?room=x&lang=fr&canvas=1', 'ru')).toBe('?room=x&canvas=1');
+    expect(urlForLang('?lang=', 'es')).toBe('');
+  });
+  it('leaves alone a URL without ?lang=, or one that already says the language', () => {
+    expect(urlForLang('', 'ru')).toBeNull();
+    expect(urlForLang('?room=x', 'ru')).toBeNull();
+    expect(urlForLang('?lang=ru', 'ru')).toBeNull();
+  });
+});
+
+describe('langOnRestore: a page shown again from the back/forward cache', () => {
+  it('takes the saved choice made while it was frozen', () => {
+    expect(langOnRestore(true, 'ru', 'en', '')).toBe('ru');
+    expect(langOnRestore(true, 'es', 'ru', '?room=x')).toBe('es');
+    // an invalid ?lang= does not count
+    expect(langOnRestore(true, 'ru', 'en', '?lang=fr')).toBe('ru');
+  });
+  it('not on a fresh load, without a saved choice, with the same language, or with a valid ?lang=', () => {
+    expect(langOnRestore(false, 'ru', 'en', '')).toBeNull();
+    expect(langOnRestore(true, null, 'en', '')).toBeNull();
+    expect(langOnRestore(true, 'en', 'en', '')).toBeNull();
+    expect(langOnRestore(true, 'ru', 'es', '?lang=es')).toBeNull();
+    expect(langOnRestore(true, 'ru', 'es', '?lang=ES-es')).toBeNull();
+  });
+});
+
 describe('numbers and times in the UI language (Intl)', () => {
   it('sizes: the language\'s decimal mark and the catalog\'s unit', () => {
     const MiB = 1024 * 1024;
@@ -249,6 +285,108 @@ describe('names and history in each language', () => {
     setLang('ru');
     expect(describeHistory(move, users)).toBe('Ana переместил(а) прямоугольник (автор: Iván)');
     expect(describeHistory(anon, users)).toBe('Аноним 4821 добавил(а) стрелку');
+    setLang('en');
+  });
+
+  /**
+   * Every history verb, as a whole line, in the three languages: a change to a verb, to `a.*` or to
+   * `what.owned` changes a line here, so it is made on purpose. Russian puts `{what}` in the
+   * accusative (`a.*`), so every ru verb must govern the accusative directly (ru.ts, the notes).
+   */
+  it('every verb line in en, es and ru, as decided (DO-33051 review round 3)', () => {
+    const people = (id: string) => ({
+      ana: { name: 'Ana Torres', anonymous: false },
+      ivan: { name: 'Iván Pérez', anonymous: false },
+      maria: { name: 'Мария Иванова', anonymous: false },
+      'anon:v1': { name: 'Anónimo 4821', anonymous: true },
+    } as Record<string, { name: string; anonymous: boolean }>)[id];
+    const e = (by: string, verb: string, shapeType: string, extra: object = {}) => ({ t: 0, by, verb, shapeId: 's', shapeType, ...extra }) as never;
+    const entries = [
+      e('ana', 'create', 'geo', { geo: 'star' }),
+      e('maria', 'create', 'draw', { highlight: true }),
+      e('ivan', 'create', 'draw'),
+      e('ana', 'create', 'text', { owner: 'ivan' }),
+      e('ivan', 'move', 'line'),
+      e('ana', 'resize', 'note', { owner: 'maria' }),
+      e('maria', 'resize', 'geo', { geo: 'pentagon' }),
+      e('ivan', 'rotate', 'arrow'),
+      e('maria', 'edit', 'note'),
+      e('ana', 'style', 'line', { owner: 'ivan' }),
+      e('ivan', 'delete', 'draw', { highlight: true }),
+      e('maria', 'order', 'geo', { geo: 'star' }),
+      e('ivan', 'order', 'image', { owner: 'ana' }),
+      e('ana', 'group', 'geo', { geo: 'rectangle' }),
+      e('anon:v1', 'lock', 'frame'),
+    ];
+    const want: Record<Lang, string[]> = {
+      en: [
+        'Ana added a star',
+        'Мария drew a highlight',
+        'Iván drew a stroke',
+        'Ana added a text box by Iván',
+        'Iván moved a line',
+        'Ana resized a note by Мария',
+        'Мария resized a shape',
+        'Iván rotated an arrow',
+        'Мария edited a note',
+        'Ana restyled a line by Iván',
+        'Iván deleted a highlight',
+        'Мария reordered a star',
+        'Iván reordered an image by Ana',
+        'Ana grouped a rectangle',
+        'Anonymous 4821 locked a frame',
+      ],
+      es: [
+        'Ana añadió una estrella',
+        'Мария dibujó un resaltado',
+        'Iván dibujó un trazo',
+        'Ana añadió un texto de Iván',
+        'Iván movió una línea',
+        'Ana cambió el tamaño de una nota de Мария',
+        'Мария cambió el tamaño de una forma',
+        'Iván giró una flecha',
+        'Мария editó una nota',
+        'Ana cambió el estilo de una línea de Iván',
+        'Iván borró un resaltado',
+        'Мария reordenó una estrella',
+        'Iván reordenó una imagen de Ana',
+        'Ana agrupó un rectángulo',
+        'Anónimo 4821 bloqueó un marco',
+      ],
+      ru: [
+        'Ana добавил(а) звезду',
+        'Мария нарисовал(а) штрих маркером',
+        'Iván нарисовал(а) штрих',
+        'Ana добавил(а) текст (автор: Iván)',
+        'Iván переместил(а) линию',
+        'Ana масштабировал(а) стикер (автор: Мария)',
+        'Мария масштабировал(а) фигуру',
+        'Iván повернул(а) стрелку',
+        'Мария отредактировал(а) стикер',
+        'Ana переоформил(а) линию (автор: Iván)',
+        'Iván удалил(а) штрих маркером',
+        'Мария переместил(а) на другой слой звезду',
+        'Iván переместил(а) на другой слой изображение (автор: Ana)',
+        'Ana сгруппировал(а) прямоугольник',
+        'Аноним 4821 заблокировал(а) рамку',
+      ],
+    };
+    // every verb of the stamper is in the table
+    const verbs = new Set(entries.map((x) => (x as { verb: string }).verb));
+    expect([...verbs].sort()).toEqual(['create', 'delete', 'edit', 'group', 'lock', 'move', 'order', 'resize', 'rotate', 'style']);
+    for (const l of LANGS) {
+      setLang(l);
+      expect(entries.map((x) => describeHistory(x, people)), l).toEqual(want[l]);
+    }
+    // the hover card of a highlighter stroke: "Маркер" (the tool's name), never "Выделение" (the selection)
+    const now = new Date(2026, 10, 9, 10, 20).getTime();
+    const a = { createdBy: 'maria', createdAt: new Date(2026, 10, 9, 10, 14).getTime(), updatedBy: 'ana', updatedAt: new Date(2026, 10, 9, 10, 16).getTime() };
+    const hl = { id: 's', type: 'draw', highlight: true } as never;
+    setLang('ru');
+    expect(hoverLines(hl, a, people, now)).toEqual(['Маркер · автор: Мария И.', 'сегодня 10:14 · изменил(а) Ana T. 10:16']);
+    expect(t('tool.highlight')).toBe('Маркер (⇧D)');
+    expect(t('tool.select')).toBe('Выбор (V)');
+    expect(Object.values(ru).some((v) => /выделени/i.test(v))).toBe(false);
     setLang('en');
   });
 

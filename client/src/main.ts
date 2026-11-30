@@ -15,8 +15,8 @@ import type { Identity } from './model/types';
 const storage = safeStorage();
 const cfg = resolveConfig(location, document, import.meta.env.DEV, { saved: readSavedLang(storage), languages: browserLanguages() });
 setLang(cfg.lang);
-// a language picked in another tab of this browser switches this one too
-syncLangAcrossTabs();
+// a language picked in another tab of this browser switches this one too (also on a back/forward restore)
+syncLangAcrossTabs(storage);
 
 // the room's two documents: content (this tab writes it) and ledger (server-stamped, read-only)
 const ydoc = new Y.Doc();

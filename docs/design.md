@@ -295,23 +295,36 @@ applies:
 
 1. `?lang=en|es|ru` in the URL (another value is ignored);
 2. the user's saved choice: `localStorage["canvas.lang"]`, written only by the selector;
-3. the `lang` of the inline wrapper config, when the service sets one (protocol §2): a deployment's default;
+3. the `lang` of the inline wrapper config (protocol §2): a deployment's default. The client reads it, but the
+   server does not send it yet: there is no setting for it (one would be a new chart value, and a value a
+   deployment has no setting for stops the chart bump), so today this step never applies;
 4. the first supported language of `navigator.languages`, in the user's order (`es-ES` is Spanish, `fr-FR, ru` is
    Russian, `fr-FR` alone is English);
 5. English.
 
 The **selector** is in the top bar (a `🌐 EN` pill over a native `<select>`, the languages by their own names; on a
-phone, the code alone), and in the quiet bar while the canvas is hidden, so a first visit (which opens hidden) can
+phone and up to 1100 px, the code alone), and in the quiet bar while the canvas is hidden, so a first visit (which opens hidden) can
 switch too (`data-testid="lang-select-bar"`; both are in the DOM, one shown). A choice switches the page at once,
 without a reload: texts built once follow through `msg()` (`ui/dom.ts`), texts an update function computes redraw on
 the editor's `lang` event, and the board redraws its labels. The choice is saved and the user's other tabs follow it
-(the `storage` event), except a tab whose URL has a valid `?lang=`: it keeps its language and its URL. A `?lang=`
-already in the URL is rewritten to the new language, so a reload keeps it; none is added, and the share link never
-carries one (links the canvas opens keep only a `?lang=` the URL already had, `artifact/links.ts`). Every storage
+(the `storage` event), except a tab whose URL has a valid `?lang=`: it keeps its language and its URL; a tab shown
+again from the back/forward cache reads the saved choice again (`pageshow`), as it missed those events. A valid
+`?lang=` already in the URL is rewritten to the new language, so a reload keeps it; an invalid one (`?lang=fr`) is
+removed rather than rewritten, so it does not pin the tab; none is added, and the share link never carries one
+(links the canvas opens keep only a `?lang=` the URL already had, `artifact/links.ts`). An open menu is written again
+in the new language. Every storage
 access is guarded: in the gate's sandbox, without `allow-same-origin`, reading `localStorage` throws, and the choice
 then lasts the page.
 
-The access-required page of the server (protocol §1) follows `?lang=`, then `Accept-Language`, else English.
+The access-required page of the server (protocol §1) follows `?lang=`, then `Accept-Language` (by `q`, in any case,
+clamped to 0..1), else English.
+
+**The two top bars never overlap**, whatever the language, the names and the number of people: from 761 to 1100 px
+they use the phone's compact labels in one row (the annotations toggle as 👁 / 🙈, the language as its code, "Hide",
+the audience as "👁 N", follow / share / export as icons, their labels in `aria-label` and `title`); up to 1366 px the
+audience and the follow button, the two labels that grow with the language and the names, stay short; and on any
+desktop the left bar ends where the right one starts (`--topright-w`), its title giving up its room first
+(`e2e/i18n.spec.ts`, 900 and 1024 px in the three languages).
 
 - **Catalogs**: `client/src/i18n/en.ts` is the source of the keys; `es.ts` and `ru.ts` are typed `Catalog`, so a
   missing or extra key does not compile; `t()` falls back to English, then to the key. `client/tests/i18n.test.ts`
@@ -324,7 +337,8 @@ The access-required page of the server (protocol §1) follows `?lang=`, then `Ac
 - **Product words**: "canvas" stays in English and Spanish, as the feature's name ("Canvas" pill, "Mostrar canvas"),
   and "artifact" in Spanish, the platform's term; Russian uses its own words, "холст" and "артефакт", which decline.
 - **Migration** from the Spanish default: a browser that prefers Spanish still opens in Spanish; links with
-  `?lang=es` keep working; a deployment that wants Spanish for everyone sets `lang: "es"` in the inline config.
+  `?lang=es` keep working. A Spanish default for everyone (inline `lang: "es"`) is not available yet: the client
+  accepts the field, the server has no setting that sends it (step 3 above).
 
 ## 7. Left to the builder
 

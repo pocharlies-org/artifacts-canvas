@@ -3,13 +3,18 @@ import type { Catalog } from './en';
 /**
  * Russian. Notes for translators:
  *   - `a.*` and `a.geo.*` are the object of the history verbs, so they are in the accusative
- *     ("добавил(а) линию"); `shape.*` and `geo.*` are labels, in the nominative.
+ *     ("добавил(а) линию"); `shape.*` and `geo.*` are labels, in the nominative. Every `verb.*`
+ *     therefore governs the accusative directly: "изменил(а) размер {what}" would need the genitive
+ *     ("размер линии"), so resizing is "масштабировал(а) {what}" and restyling "переоформил(а) {what}".
+ *     `{what}` comes last (`verb.order` too: "переместил(а) на другой слой {what}"), since
+ *     `what.owned` adds "(автор: …)" after it.
  *   - Names are never declined (they come from the identity, often in Latin script or in a form
  *     the code cannot inflect): a phrase never puts one where Russian grammar wants a case ending.
- *     After a preposition or a verb that governs a case ("за" + instrumental), a colon comes first,
- *     which licenses the nominative ("автор: {name}", "Следовать за: {name}").
+ *     A generic noun takes the case and the name follows it in apposition ("за участником {name}"),
+ *     or a colon licenses the nominative ("автор: {name}").
  *   - Counts go after a colon ("смотрят: {n}"), so no plural form depends on the number.
- *   - "Холст" is the canvas, "пометки" the annotations, "артефакт" the artifact.
+ *   - "Холст" is the canvas, "пометки" the annotations, "артефакт" the artifact. A highlighter stroke
+ *     is "маркер" / "штрих маркером"; "выделение" is the selection only.
  */
 export const ru: Catalog = {
   'app.live': 'Онлайн',
@@ -20,10 +25,10 @@ export const ru: Catalog = {
   'app.annotations.hidden': 'Пометки: скрыты',
   'app.annotations.show': 'Показать пометки',
   'app.annotations.hide': 'Скрыть пометки',
-  'app.follow': 'Следовать за: {name}',
+  'app.follow': 'Следовать за участником {name}',
   'app.follow.none': 'Следовать за…',
   'app.follow.stop': 'Перестать следовать',
-  'app.following': 'Вы следуете за: {name}',
+  'app.following': 'Вы следуете за участником {name}',
   'app.present': '▶ Показ',
   'app.present.stop': '■ Завершить показ',
   'app.presenting': '{name} ведёт показ',
@@ -76,18 +81,18 @@ export const ru: Catalog = {
   'verb.create': '{who} добавил(а) {what}',
   'verb.create.draw': '{who} нарисовал(а) {what}',
   'verb.move': '{who} переместил(а) {what}',
-  'verb.resize': '{who} изменил(а) размер {what}',
+  'verb.resize': '{who} масштабировал(а) {what}',
   'verb.rotate': '{who} повернул(а) {what}',
   'verb.edit': '{who} отредактировал(а) {what}',
-  'verb.style': '{who} изменил(а) стиль {what}',
+  'verb.style': '{who} переоформил(а) {what}',
   'verb.delete': '{who} удалил(а) {what}',
-  'verb.order': '{who} переместил(а) {what} на другой слой',
+  'verb.order': '{who} переместил(а) на другой слой {what}',
   'verb.group': '{who} сгруппировал(а) {what}',
   'verb.lock': '{who} заблокировал(а) {what}',
   'what.owned': '{what} (автор: {owner})',
 
   'shape.draw': 'Штрих',
-  'shape.highlight': 'Выделение',
+  'shape.highlight': 'Маркер',
   'shape.line': 'Линия',
   'shape.arrow': 'Стрелка',
   'shape.text': 'Текст',
@@ -95,7 +100,7 @@ export const ru: Catalog = {
   'shape.frame': 'Рамка',
   'shape.image': 'Изображение',
   'a.draw': 'штрих',
-  'a.highlight': 'выделение',
+  'a.highlight': 'штрих маркером',
   'a.line': 'линию',
   'a.arrow': 'стрелку',
   'a.text': 'текст',

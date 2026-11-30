@@ -255,6 +255,34 @@ body.theme-dark .prow.annotating .tag { color: #4ade80; }
 }
 body.present-mode .edge-handle, body.canvas-hidden .edge-handle { display: none !important; }
 
+/* ---------- the top bars on a desktop: never over each other ---------- */
+@media (min-width: 761px) {
+  /* the top-left bar ends where the top-right one starts (ui/chrome.ts writes --topright-w, its
+     width); the title gives up its room first, the controls keep theirs */
+  .topleft { max-width: calc(100vw - 36px - var(--topright-w, 0px)); }
+  .topleft > :not(.title) { flex: none; }
+  .topleft .title { min-width: 0; }
+}
+/* mid widths (a small laptop, a tablet in landscape): the phone's compact labels in the desktop's one
+   row, so the title keeps some room in every language: the annotations toggle as 👁 / 🙈 and the
+   language as its code, and on the right "Hide", the audience as "👁 N", follow / share / export
+   as icons (their labels in aria-label and title). e2e/i18n.spec.ts, the top bars at 900 and 1024 px. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .topleft { gap: 8px; }
+  .topleft .title { max-width: 32vw; }
+  .topleft .lbl-full, .topleft .lang-globe { display: none; }
+  .topleft .lbl-short { display: inline; }
+  .topright { gap: 6px; }
+  .topright .lbl-full { display: none; }
+  .topright .lbl-short { display: inline; }
+}
+/* up to a 1366 px laptop: the two longest labels of the right bar, which grow with the language and
+   the names ("👁 смотрят: 1 · редактируют: 1", "Следовать за участником …"), as on a phone */
+@media (min-width: 1101px) and (max-width: 1366px) {
+  .topright .audience .lbl-full, .topright #follow-btn .lbl-full { display: none; }
+  .topright .audience .lbl-short, .topright #follow-btn .lbl-short { display: inline; }
+}
+
 /* ---------- narrow screens (phones) ---------- */
 @media (max-width: 760px) {
   .panels-btn { display: inline-block; }

@@ -94,7 +94,8 @@ export function resolveConfig(loc: Location, doc: Document, isDev: boolean, pref
     nativeScroll: q.get('scroll') === 'native',
     ...inline,
   };
-  // a deployment that sets `lang` inline pins the default in place of the browser's languages
+  // an inline `lang` pins the default in place of the browser's languages (the server sends none yet:
+  // no setting for it, docs/design.md §6.5)
   cfg.lang = resolveLang(prefs.saved, isLang(inline.lang) ? [inline.lang] : prefs.languages, q.get('lang'));
   if (!inline.room) cfg.room = cfg.artifactPath;
   if (dev && q.get('room')) cfg.room = `${cfg.artifactPath}~${sanitizePath(q.get('room')!)}`;
