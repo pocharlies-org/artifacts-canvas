@@ -2,7 +2,7 @@ import type { Editor } from '../editor/editor';
 import type { Audience } from '../collab/presence';
 import { encodePath } from '../config';
 import { t } from '../i18n';
-import { h } from './dom';
+import { h, msg } from './dom';
 import { decideVisibility, readLastUser, readPref, writeLastUser, writePref, type Visibility } from './canvas-pref';
 
 /**
@@ -69,12 +69,12 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   };
 
   const count = h('span', { class: 'quiet-count', 'data-testid': 'canvas-count' });
-  const pill = h('button', { class: 'quiet-pill', 'data-testid': 'canvas-show', title: t('canvas.show'), 'aria-label': t('canvas.show') },
-    '✏️ ', h('span', { class: 'quiet-name' }, t('canvas.pill')), count);
+  const pill = h('button', { class: 'quiet-pill', 'data-testid': 'canvas-show', title: msg('canvas.show'), 'aria-label': msg('canvas.show') },
+    '✏️ ', h('span', { class: 'quiet-name' }, msg('canvas.pill')), count);
   pill.addEventListener('click', () => set(true, true));
   const people = h('span', { class: 'quiet-people', 'data-testid': 'canvas-people', hidden: true });
   const href = originalUrl(ed);
-  const original = href ? h('a', { class: 'quiet-link', 'data-testid': 'canvas-original', href, rel: 'noreferrer' }, t('canvas.original')) : null;
+  const original = href ? h('a', { class: 'quiet-link', 'data-testid': 'canvas-original', href, rel: 'noreferrer' }, msg('canvas.original')) : null;
   const bar = h('div', { class: 'quiet-bar', 'data-testid': 'canvas-quiet', role: 'toolbar' }, pill, people, original);
   root.append(bar);
 
@@ -89,6 +89,7 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   ed.on('history', syncCount);
   ed.on('presence', syncPeople);
   ed.on('identity', syncPeople);
+  ed.on('lang', syncPeople);
   ed.on('canvas', syncBody);
   // the user is known: their own stored choice applies (unless this visit already decided)
   let knownUser: string | null = null;

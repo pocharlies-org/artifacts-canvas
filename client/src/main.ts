@@ -7,6 +7,7 @@ import { Editor } from './editor/editor';
 import { buildChrome } from './ui/chrome';
 import { presentFromUrl } from './ui/present';
 import { buildVisibility } from './ui/visibility';
+import { syncLangAcrossTabs } from './ui/lang';
 import { personColor } from './model/colors';
 import { loadHandFont } from './render/fonts';
 import type { Identity } from './model/types';
@@ -14,6 +15,8 @@ import type { Identity } from './model/types';
 const storage = safeStorage();
 const cfg = resolveConfig(location, document, import.meta.env.DEV, { saved: readSavedLang(storage), languages: browserLanguages() });
 setLang(cfg.lang);
+// a language picked in another tab of this browser switches this one too
+syncLangAcrossTabs();
 
 // the room's two documents: content (this tab writes it) and ledger (server-stamped, read-only)
 const ydoc = new Y.Doc();

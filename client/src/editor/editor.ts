@@ -26,10 +26,11 @@ import { FONT_FAMILY, layoutText } from '../render/text';
 import { DEFAULT_PREFIX, RESERVED, type CanvasConfig } from '../config';
 import { TOOLS, nudgeSelection as TOOLS_NUDGE, type ToolId, type Tool, type PointerInfo } from '../tools/tools';
 import { Overlay } from '../render/overlay';
-import { t } from '../i18n';
+import { getLang, onLangChange, t } from '../i18n';
 import { own } from '../model/colors';
 
-export type Topic = 'camera' | 'selection' | 'tool' | 'style' | 'presence' | 'doc' | 'status' | 'identity' | 'visibility' | 'follow' | 'present' | 'canvas' | 'theme' | 'history' | 'notice';
+/** 'lang': the UI language changed (i18n setLang); every text an update function computes is written again. */
+export type Topic = 'camera' | 'selection' | 'tool' | 'style' | 'presence' | 'doc' | 'status' | 'identity' | 'visibility' | 'follow' | 'present' | 'canvas' | 'theme' | 'history' | 'notice' | 'lang';
 
 export interface EditorDom {
   stage: HTMLElement;
@@ -69,6 +70,7 @@ const PAGE_SCROLL = 0.9;
 /** The presenter seen by this tab: who, and whether it is this person in another tab or device. */
 export interface PresenterInfo {
   name: string;
+  anonymous: boolean;
   userId: string;
   clientId: number;
   self: boolean;
@@ -295,6 +297,13 @@ export class Editor {
     const ro = new ResizeObserver(() => this.onResize());
     ro.observe(this.stage);
     this.onResize();
+    // a new UI language: the board's own texts (an unnamed frame's label, the authors' name tags,
+    // cursor labels, the hover card) and then the chrome's ('lang')
+    onLangChange(() => {
+      this.renderer.invalidateAll();
+      this.overlay.update();
+      this.emit('lang');
+    });
   }
 
   // ------------------------------------------------------------------ events
@@ -454,7 +463,7 @@ export class Editor {
     const p = currentPresenter(this.followPeers(), this.selfClientId(), this.fstate);
     if (!p) return null;
     const st = peers(this.conn.awareness).find((x) => x.clientId === p.clientId)?.state;
-    return { name: st?.user?.name ?? '', userId: p.userId, clientId: p.clientId, self: p.userId === this.me?.id };
+    return { name: st?.user?.name ?? '', anonymous: !!st?.user?.anonymous, userId: p.userId, clientId: p.clientId, self: p.userId === this.me?.id };
   }
 
   follow(userId: string) {
@@ -1448,7 +1457,7 @@ export class Editor {
     e.preventDefault();
     const part = clampText(pasted, Math.max(0, room));
     ta.setRangeText(part, ta.selectionStart, ta.selectionEnd, 'end');
-    this.toast(t('text.truncated', { max: ta.maxLength.toLocaleString() }));
+    this.toast(t('text.truncated', { max: ta.maxLength.toLocaleString(getLang()) }));
     this.onTextInput();
   }
 
@@ -1464,7 +1473,7 @@ export class Editor {
       text = clampText(text, max);
       this.textarea.value = text;
       this.textarea.setSelectionRange(caret, caret);
-      this.toast(t('text.truncated', { max: max.toLocaleString() }));
+      this.toast(t('text.truncated', { max: max.toLocaleString(getLang()) }));
     }
     if (s.type === 'frame') {
       this.doc.update(id, { name: text });

@@ -203,10 +203,10 @@ export class Overlay {
     let out = '';
     let active = false;
     const nowLocal = performance.now();
-    const trails: { pts: LaserPoint[]; age: (t: number) => number; name: string; presenting: boolean }[] = [];
+    const trails: { pts: LaserPoint[]; age: (t: number) => number; name: string; anonymous: boolean; presenting: boolean }[] = [];
     if (ed.laser.length && ed.me) {
       const now = Date.now();
-      trails.push({ pts: ed.laser, age: (tt) => now - tt, name: ed.me.name, presenting: ed.presenting });
+      trails.push({ pts: ed.laser, age: (tt) => now - tt, name: ed.me.name, anonymous: ed.me.anonymous, presenting: ed.presenting });
     }
     if (ed.conn) {
       for (const p of peers(ed.conn.awareness)) {
@@ -214,7 +214,7 @@ export class Overlay {
         if (!l || !l.pts.length || !p.state.user) continue;
         const seen = ed.laserSeen.get(p.clientId);
         const offset = seen ? nowLocal - seen.at : 0;
-        trails.push({ pts: l.pts, age: (tt) => l.now - tt + offset, name: p.state.user.name, presenting: !!p.state.presenting });
+        trails.push({ pts: l.pts, age: (tt) => l.now - tt + offset, name: p.state.user.name, anonymous: p.state.user.anonymous, presenting: !!p.state.presenting });
       }
     }
     for (const tr of trails) {
@@ -232,7 +232,7 @@ export class Overlay {
       const lp = ed.toScreen({ x: last[0], y: last[1] });
       const alpha = Math.max(0, 1 - tr.age(last[2]) / 1000);
       out += `<circle data-testid="laser-dot" cx="${lp.x}" cy="${lp.y}" r="6" fill="${LASER_COLOR}" opacity="${alpha.toFixed(3)}"/>`;
-      const label = t(tr.presenting ? 'laser.presenting' : 'laser.label', { name: shortName(tr.name) });
+      const label = t(tr.presenting ? 'laser.presenting' : 'laser.label', { name: shortName(tr.name, tr.anonymous) });
       const lw = label.length * 6.2 + 12;
       // the tag goes to the left of the dot when it would run off the right edge (phones)
       const lx = lp.x + 10 + lw > ed.viewW && lp.x - 10 - lw >= 0 ? lp.x - 10 - lw : lp.x + 10;
@@ -250,12 +250,15 @@ export class Overlay {
       this.hover.style.display = 'none';
       return;
     }
-    const [l1, l2] = hoverLines(s, ed.doc.attributionOf(s.id), (u) => ed.doc.user(u));
+    const users = (u: string) => ed.doc.user(u);
+    const [l1, l2] = hoverLines(s, ed.doc.attributionOf(s.id), users);
+    const author = ed.doc.attributionOf(s.id)?.createdBy;
+    const who = author ? displayUser(users, author) : null;
     const b = shapeBounds(s, ed.renderer.env);
     const p = ed.toScreen({ x: b.x, y: b.y + b.h });
     this.hover.innerHTML = '';
     const a = document.createElement('div');
-    a.innerHTML = boldNames(l1);
+    a.innerHTML = boldNames(l1, who ? shortName(who.name, who.anonymous) : '');
     const c = document.createElement('div');
     c.className = 'dim';
     c.textContent = l2;
@@ -264,18 +267,18 @@ export class Overlay {
     const x = Math.min(Math.max(8, p.x), ed.viewW - 240);
     const y = Math.min(p.y + 8, ed.viewH - 60);
     this.hover.style.transform = `translate(${x}px, ${y}px)`;
-    const author = ed.doc.attributionOf(s.id)?.createdBy;
-    if (author) this.hover.dataset.author = displayUser((u) => ed.doc.user(u), author).name;
+    if (who) this.hover.dataset.author = who.name;
   }
 }
 
-function boldNames(line: string): string {
+/** "<b>Rectangle</b> · drawn by <b>Iván P.</b>": the type and the author's name in bold, in any language. */
+export function boldNames(line: string, name: string): string {
   const i = line.indexOf(' · ');
   if (i < 0) return `<b>${esc(line)}</b>`;
   const type = line.slice(0, i);
   const rest = line.slice(i + 3);
-  const m = rest.match(/^(.*\b(?:por|by)\s)(.+)$/);
-  return `<b>${esc(type)}</b> · ` + (m ? `${esc(m[1])}<b>${esc(m[2])}</b>` : esc(rest));
+  const at = name ? rest.lastIndexOf(name) : -1;
+  return `<b>${esc(type)}</b> · ` + (at >= 0 ? `${esc(rest.slice(0, at))}<b>${esc(name)}</b>${esc(rest.slice(at + name.length))}` : esc(rest));
 }
 
 function poly(pts: Pt[], closed = true): string {

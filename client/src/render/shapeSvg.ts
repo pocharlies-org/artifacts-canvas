@@ -9,6 +9,7 @@ import {
 import { type Pt, seededRandom } from '../geometry/vec';
 import { FONT_FAMILY, escapeXml, layoutText } from './text';
 import { assetValueOk } from '@pocharlies/artifacts-canvas-shared/model';
+import { t } from '../i18n';
 
 export interface RenderEnv extends GeomCtx {
   asset(id: string): string | undefined;
@@ -248,7 +249,7 @@ export function shapeMarkup(s: Shape, env: RenderEnv): string {
     case 'frame': {
       const lb = localBox(s);
       return `<rect x="0" y="0" width="${n(lb.w)}" height="${n(lb.h)}" fill="rgba(255,255,255,0.04)" stroke="#6b7280" stroke-width="1.5" rx="2"/>` +
-        `<text x="2" y="${-FRAME_LABEL + 4}" font-family="${escapeXml(FONT_FAMILY.sans)}" font-size="13" fill="#4b5563" dominant-baseline="hanging">${escapeXml(s.name || 'Frame')}</text>`;
+        `<text x="2" y="${-FRAME_LABEL + 4}" font-family="${escapeXml(FONT_FAMILY.sans)}" font-size="13" fill="#4b5563" dominant-baseline="hanging">${escapeXml(s.name || t('shape.frame'))}</text>`;
     }
     case 'image': {
       const href = env.asset(s.assetId);

@@ -1,7 +1,7 @@
 import type { Editor } from '../editor/editor';
 import type { ToolId } from '../tools/tools';
-import { t, type MessageKey } from '../i18n';
-import { h } from './dom';
+import type { MessageKey } from '../i18n';
+import { h, msg } from './dom';
 
 /**
  * Presentation mode, the UI side (the editor holds the state: Editor.setPresenting).
@@ -9,7 +9,7 @@ import { h } from './dom';
  *   - "Presentar" (or `?present=1`) enters it: the page goes fullscreen (Fullscreen API) where
  *     the browser allows it, else it stays a maximised in-page view (an iPhone has no
  *     Fullscreen API); the editing chrome is hidden and a few floating controls stay (laser,
- *     pen, interact, undo, exit), with a "Presentando · Esc para salir" badge.
+ *     pen, interact, undo, exit), with a "Presenting · Esc to exit" badge.
  *   - Fullscreen needs a user gesture, and the mode never asks for one. Without it (the deep
  *     link, a page opened from a link while presenting) the browser refuses, and the mode stays
  *     maximised in the page; the presenter's next gesture (a press on the board or the controls,
@@ -97,7 +97,7 @@ export function stopPresentation(ed: Editor) {
 
 /** Badge and floating controls; keeps body classes and the URL in step, and fullscreen on the next gesture. */
 export function buildPresentation(ed: Editor, root: HTMLElement) {
-  const badge = h('div', { class: 'present-badge', 'data-testid': 'present-badge', role: 'status' }, t('present.badge'));
+  const badge = h('div', { class: 'present-badge', 'data-testid': 'present-badge', role: 'status' }, msg('present.badge'));
 
   const tools: { id: ToolId; icon: string; tip: MessageKey }[] = [
     { id: 'laser', icon: '✦', tip: 'tool.laser' },
@@ -105,11 +105,11 @@ export function buildPresentation(ed: Editor, root: HTMLElement) {
     { id: 'interact', icon: '👆', tip: 'tool.interact' },
   ];
   const toolBtns = tools.map((x) => {
-    const b = h('button', { class: 'tool', 'data-tip': t(x.tip), 'aria-label': t(x.tip), 'data-testid': `present-tool-${x.id}`, onclick: () => ed.setTool(x.id) }, x.icon);
+    const b = h('button', { class: 'tool', 'data-tip': msg(x.tip), 'aria-label': msg(x.tip), 'data-testid': `present-tool-${x.id}`, onclick: () => ed.setTool(x.id) }, x.icon);
     return { b, id: x.id };
   });
-  const undo = h('button', { class: 'tool', 'data-tip': t('ctl.undo'), 'aria-label': t('ctl.undo'), 'data-testid': 'present-undo', onclick: () => ed.undo() }, '↶');
-  const exit = h('button', { class: 'tool exit', 'data-tip': t('present.exit'), 'aria-label': t('present.exit'), 'data-testid': 'present-exit', onclick: () => stopPresentation(ed) }, '✕');
+  const undo = h('button', { class: 'tool', 'data-tip': msg('ctl.undo'), 'aria-label': msg('ctl.undo'), 'data-testid': 'present-undo', onclick: () => ed.undo() }, '↶');
+  const exit = h('button', { class: 'tool exit', 'data-tip': msg('present.exit'), 'aria-label': msg('present.exit'), 'data-testid': 'present-exit', onclick: () => stopPresentation(ed) }, '✕');
   const controls = h('div', { class: 'present-controls', role: 'toolbar', 'data-testid': 'present-controls' },
     ...toolBtns.map((x) => x.b), h('div', { class: 'sep' }), undo, exit);
   const ui = h('div', { class: 'present-ui' }, badge, controls);

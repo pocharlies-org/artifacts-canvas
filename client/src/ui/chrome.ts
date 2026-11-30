@@ -1,7 +1,7 @@
 import type { Editor } from '../editor/editor';
 import { t, type MessageKey } from '../i18n';
 import { COLOR_ORDER, strokeColor } from '../model/colors';
-import { describeHistory, displayUser, formatTime, initials, shortName } from '../model/people';
+import { describeHistory, displayUser, firstName, formatTime, initials, localName, shortName } from '../model/people';
 import { GEO_KINDS, type Arrowheads, type Dash, type Fill, type Font, type GeoKind, type Size } from '../model/types';
 import { people, peers } from '../collab/presence';
 import type { ToolId } from '../tools/tools';
@@ -9,7 +9,8 @@ import { Minimap } from '../render/minimap';
 import { download, exportCanvas, type ExportFormat, type ExportScope } from '../export/export';
 import { geoOutline } from '../geometry/geo';
 import { polyPath } from '../render/shapeSvg';
-import { clear, h, installPopoverDismiss } from './dom';
+import { clear, h, installPopoverDismiss, msg, type Msg } from './dom';
+import { langSelect } from './lang';
 import { buildPresentation, startPresentation, stopPresentation } from './present';
 import { showAudience, type VisibilityControl } from './visibility';
 
@@ -51,9 +52,12 @@ export function buildChrome(ed: Editor, root: HTMLElement, visibility?: Visibili
 function topLeft(ed: Editor): HTMLElement {
   const title = h('span', { class: 'title', 'data-testid': 'title' });
   const live = h('span', { class: 'pill', 'data-testid': 'live' });
-  const annBtn = h('button', { class: 'pill pill-btn', id: 'ann-toggle', 'data-testid': 'annotations-toggle', 'aria-haspopup': 'true' });
+  // a phone shows the toggle as 👁 / 🙈 (its label in aria-label and title): the bar keeps room for the title and the language
+  const annFull = h('span', { class: 'lbl-full' });
+  const annShort = h('span', { class: 'lbl-short', 'aria-hidden': 'true' });
+  const annBtn = h('button', { class: 'pill pill-btn', id: 'ann-toggle', 'data-testid': 'annotations-toggle', 'aria-haspopup': 'true' }, annFull, annShort);
   const menu = h('div', { class: 'popover', 'data-owner': 'ann-toggle', role: 'menu' });
-  const panelsBtn = h('button', { class: 'pill pill-btn panels-btn', title: t('app.panels.people'), 'aria-label': t('app.panels.people'), onclick: () => document.body.classList.toggle('panels-open') }, '☰');
+  const panelsBtn = h('button', { class: 'pill pill-btn panels-btn', title: msg('app.panels.people'), 'aria-label': msg('app.panels.people'), onclick: () => document.body.classList.toggle('panels-open') }, '☰');
   const renderMenu = () => {
     clear(menu);
     menu.append(
@@ -66,20 +70,25 @@ function topLeft(ed: Editor): HTMLElement {
     menu.classList.toggle('open');
   });
   const update = () => {
-    title.textContent = ed.frame.title || ed.cfg.title || ed.cfg.artifactPath || 'artifact';
-    document.title = `${title.textContent} · canvas`;
+    title.textContent = ed.frame.title || ed.cfg.title || ed.cfg.artifactPath || t('app.untitled');
+    document.title = t('app.docTitle', { title: title.textContent });
     const s = ed.status;
     live.className = 'pill' + (s === 'synced' || s === 'connected' ? ' live' : ' off');
     live.textContent = ed.readOnly && ed.me ? t('app.readonly') : s === 'synced' || s === 'connected' ? t('app.live') : s === 'connecting' ? t('app.connecting') : t('app.offline');
     live.dataset.status = s;
-    annBtn.textContent = `${ed.annotationsVisible ? t('app.annotations.visible') : t('app.annotations.hidden')} ▾`;
+    const ann = ed.annotationsVisible ? t('app.annotations.visible') : t('app.annotations.hidden');
+    annFull.textContent = `${ann} ▾`;
+    annShort.textContent = `${ed.annotationsVisible ? '👁' : '🙈'} ▾`;
+    annBtn.title = ann;
+    annBtn.setAttribute('aria-label', ann);
   };
   ed.on('status', update);
   ed.on('visibility', update);
   ed.on('identity', update);
   ed.on('notice', update);
+  ed.on('lang', update);
   update();
-  return h('div', { class: 'panel topleft' }, panelsBtn, title, live, h('span', { class: 'anchor' }, annBtn, menu));
+  return h('div', { class: 'panel topleft' }, panelsBtn, title, live, h('span', { class: 'anchor' }, annBtn, menu), langSelect());
 }
 
 // ------------------------------------------------------------------ top right: avatars, follow, present, share, export
@@ -99,8 +108,8 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
   const audience = h('span', { class: 'audience', 'data-testid': 'audience', hidden: true }, h('span', { class: 'lbl-full' }), audienceShort);
   // the canvas off: the artifact as the plain page, with a pill to bring the canvas back (ui/visibility.ts)
   // the narrowest phones show it as an icon (styles.css, max-width 380px), as the people panel's 🙈
-  const hideBtn = h('button', { class: 'btn', 'data-testid': 'canvas-hide', title: t('canvas.hide'), 'aria-label': t('canvas.hide') },
-    h('span', { class: 'lbl-full' }, t('canvas.hide')), h('span', { class: 'lbl-short lbl-word' }, t('canvas.hide.short')),
+  const hideBtn = h('button', { class: 'btn', 'data-testid': 'canvas-hide', title: msg('canvas.hide'), 'aria-label': msg('canvas.hide') },
+    h('span', { class: 'lbl-full' }, msg('canvas.hide')), h('span', { class: 'lbl-short lbl-word' }, msg('canvas.hide.short')),
     h('span', { class: 'lbl-icon', 'aria-hidden': 'true' }, '🙈'));
   hideBtn.addEventListener('click', () => (visibility ? visibility.set(false, true) : ed.setCanvasVisible(false)));
   // a phone shows the follow button as an icon (its label in aria-label and title): the row must fit
@@ -109,11 +118,11 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
   const followBtn = h('button', { class: 'btn', id: 'follow-btn', 'data-testid': 'follow' }, followFull, followShort);
   const followMenu = h('div', { class: 'popover', 'data-owner': 'follow-btn', role: 'menu' });
   // the button says what presenting does: fullscreen with the laser, and the others follow
-  const presentBtn = h('button', { class: 'btn primary', 'data-testid': 'present', title: t('app.present.title') });
-  const shareBtn = h('button', { class: 'btn', 'data-testid': 'share', 'aria-label': t('app.share') },
-    h('span', { class: 'lbl-full' }, t('app.share')), h('span', { class: 'lbl-short' }, '⤴'));
-  const exportBtn = h('button', { class: 'btn', id: 'export-btn', 'data-testid': 'export', 'aria-label': t('app.export') },
-    h('span', { class: 'lbl-full' }, t('app.export')), h('span', { class: 'lbl-short' }, '⤓'));
+  const presentBtn = h('button', { class: 'btn primary', 'data-testid': 'present', title: msg('app.present.title') });
+  const shareBtn = h('button', { class: 'btn', 'data-testid': 'share', 'aria-label': msg('app.share') },
+    h('span', { class: 'lbl-full' }, msg('app.share')), h('span', { class: 'lbl-short' }, '⤴'));
+  const exportBtn = h('button', { class: 'btn', id: 'export-btn', 'data-testid': 'export', 'aria-label': msg('app.export') },
+    h('span', { class: 'lbl-full' }, msg('app.export')), h('span', { class: 'lbl-short' }, '⤓'));
   const exportMenu = h('div', { class: 'popover right', 'data-owner': 'export-btn', role: 'menu' });
 
   const others = () => {
@@ -137,7 +146,7 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
       const desk = i < DESKTOP_AVATARS;
       const phone = onPhone.has(p.id);
       if (!desk && !phone) return;
-      const av = h('button', { class: 'av' + (desk ? '' : ' phone-only') + (phone ? '' : ' desk-only'), style: `background:${p.color}`, title: p.name + (p.id === ed.me?.id ? ` ${t('app.you')}` : ''), 'data-user': p.name },
+      const av = h('button', { class: 'av' + (desk ? '' : ' phone-only') + (phone ? '' : ' desk-only'), style: `background:${p.color}`, title: localName(p.name, p.anonymous) + (p.id === ed.me?.id ? ` ${t('app.you')}` : ''), 'data-user': p.name },
         initials(p.name, p.anonymous));
       if (p.id !== ed.me?.id) av.addEventListener('click', () => ed.follow(p.id));
       avatars.append(av);
@@ -146,13 +155,14 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
     const rest = notMe.slice(PHONE_AVATARS);
     if (rest.length) {
       // the people it stands for, in its label; the full list is the people panel, which it opens
-      const label = t('app.avatars.more', { n: rest.length, names: rest.map((p) => p.name).join(', ') });
+      const label = t('app.avatars.more', { n: rest.length, names: rest.map((p) => localName(p.name, p.anonymous)).join(', ') });
       avatars.append(h('button', { class: 'av more phone-only', 'data-testid': 'avatars-more', title: label, 'aria-label': label,
         onclick: () => document.body.classList.add('panels-open') }, `+${rest.length}`));
     }
     const o = others();
     const following = ed.followingUserId ? displayUser((u) => ed.doc.user(u), ed.followingUserId) : null;
-    const followingName = following ? o.find((x) => x.id === ed.followingUserId)?.name ?? following.name : null;
+    const followed = o.find((x) => x.id === ed.followingUserId);
+    const followingName = followed ? localName(followed.name, followed.anonymous) : following?.name ?? null;
     if (ed.followingUserId) {
       followFull.textContent = t('app.follow.stop');
       followShort.textContent = '◉';
@@ -160,7 +170,7 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
       followBtn.title = t('app.following', { name: followingName ?? '' });
     } else {
       followBtn.classList.remove('on');
-      followFull.textContent = o.length === 1 ? t('app.follow', { name: o[0].name.split(' ')[0] }) : t('app.follow.none');
+      followFull.textContent = o.length === 1 ? t('app.follow', { name: firstName(o[0].name, o[0].anonymous) }) : t('app.follow.none');
       followShort.textContent = '◎';
       followBtn.title = followFull.textContent;
     }
@@ -183,7 +193,7 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
     clear(followMenu);
     for (const p of o) {
       followMenu.append(h('button', { class: 'menu-item', onclick: () => { ed.follow(p.id); followMenu.classList.remove('open'); } },
-        h('span', { class: 'dot', style: `background:${p.color}` }), ` ${p.name}`));
+        h('span', { class: 'dot', style: `background:${p.color}` }), ` ${localName(p.name, p.anonymous)}`));
     }
     followMenu.classList.toggle('open');
   });
@@ -219,13 +229,14 @@ function topRight(ed: Editor, visibility?: VisibilityControl): HTMLElement {
           ed.toast(t('app.export.failed', { error: String((err as Error)?.message ?? err) }));
         }
       },
-    }, t(key)));
+    }, msg(key)));
   }
   exportBtn.addEventListener('click', () => exportMenu.classList.toggle('open'));
   ed.on('presence', update);
   ed.on('follow', update);
   ed.on('present', update);
   ed.on('identity', update);
+  ed.on('lang', update);
   update();
   return h('div', { class: 'panel topright' }, hideBtn, avatars, audience,
     h('span', { class: 'anchor' }, followBtn, followMenu), presentBtn, shareBtn,
@@ -253,7 +264,7 @@ function autoHideSides(ed: Editor, left: HTMLElement, right: HTMLElement): HTMLE
   const mk = (panel: HTMLElement, side: 'left' | 'right'): Side => ({
     panel,
     handle: h('button', { class: `edge-handle ${side}`, 'data-testid': `edge-${side}`, type: 'button',
-      title: t(side === 'left' ? 'app.panels.left' : 'app.panels.right'), 'aria-label': t(side === 'left' ? 'app.panels.left' : 'app.panels.right'), 'aria-expanded': 'false' }),
+      title: msg(side === 'left' ? 'app.panels.left' : 'app.panels.right'), 'aria-label': msg(side === 'left' ? 'app.panels.left' : 'app.panels.right'), 'aria-expanded': 'false' }),
     hovered: false, pinned: false, timer: 0,
   });
   const L = mk(left, 'left');
@@ -333,7 +344,7 @@ function peoplePanel(ed: Editor): HTMLElement {
       const kind = m.annotating ? 'annotating' : 'viewing';
       here.append(h('div', { class: `prow ${kind}`, 'data-testid': 'here-row', 'data-activity': kind, 'data-user': m.user.name },
         h('span', { class: 'dot', style: `${m.annotating ? 'background' : 'border-color'}:${m.user.color}` }),
-        h('span', { class: 'n' }, m.user.name),
+        h('span', { class: 'n' }, localName(m.user.name, m.user.anonymous)),
         h('span', { class: 'tag' }, m.annotating ? t('people.now.annotating') : t('people.now.viewing'))));
     }
   };
@@ -385,16 +396,18 @@ function peoplePanel(ed: Editor): HTMLElement {
   };
   ed.on('presence', updateHere);
   ed.on('identity', updateHere);
+  ed.on('lang', update);
+  ed.on('lang', updateHere);
   render();
   renderHere();
-  return h('div', { class: 'panel people side', 'data-testid': 'people-panel' }, h('h4', {}, t('people.now')), here,
-    h('h4', { style: 'margin-top:10px' }, t('people.title')), rows,
-    h('div', { class: 'history' }, h('h4', { style: 'margin-top:10px' }, t('history.title')), hist));
+  return h('div', { class: 'panel people side', 'data-testid': 'people-panel' }, h('h4', {}, msg('people.now')), here,
+    h('h4', { style: 'margin-top:10px' }, msg('people.title')), rows,
+    h('div', { class: 'history' }, h('h4', { style: 'margin-top:10px' }, msg('history.title')), hist));
 }
 
 // ------------------------------------------------------------------ right: style panel
 
-function seg<T extends string>(name: string, values: T[], label: (v: T) => string, get: () => T, set: (v: T) => void) {
+function seg<T extends string>(name: string, values: T[], label: (v: T) => string | Msg, get: () => T, set: (v: T) => void) {
   const wrap = h('div', { class: 'seg', 'data-testid': `seg-${name}`, role: 'radiogroup' });
   const spans = values.map((v) => {
     const b = h('button', { 'data-value': v, role: 'radio', onclick: () => set(v) }, label(v));
@@ -412,7 +425,7 @@ function seg<T extends string>(name: string, values: T[], label: (v: T) => strin
 function stylePanel(ed: Editor): HTMLElement {
   const swatches = h('div', { class: 'swatches', 'data-testid': 'swatches' });
   const sw = COLOR_ORDER.map((c) => {
-    const b = h('button', { class: 'sw', style: `background:${strokeColor(c)}${c === 'white' ? ';border:1px solid #ccc' : ''}`, title: c, 'data-color': c, onclick: () => ed.applyStyle({ color: c }) });
+    const b = h('button', { class: 'sw', style: `background:${strokeColor(c)}${c === 'white' ? ';border:1px solid #ccc' : ''}`, title: msg(`color.${c}`), 'aria-label': msg(`color.${c}`), 'data-color': c, onclick: () => ed.applyStyle({ color: c }) });
     swatches.append(b);
     return b;
   });
@@ -420,15 +433,15 @@ function stylePanel(ed: Editor): HTMLElement {
   const paint = () => sw.forEach((b, i) => (b.style.background = strokeColor(COLOR_ORDER[i], ed.dark)));
   ed.on('theme', paint);
   paint();
-  const fill = seg<Fill>('fill', ['none', 'semi', 'solid', 'pattern'], (v) => t(`style.fill.${v}`), () => ed.style.fill, (v) => ed.applyStyle({ fill: v }));
-  const dash = seg<Dash>('dash', ['solid', 'dashed', 'dotted', 'draw'], (v) => t(`style.dash.${v}`), () => ed.style.dash, (v) => ed.applyStyle({ dash: v }));
+  const fill = seg<Fill>('fill', ['none', 'semi', 'solid', 'pattern'], (v) => msg(`style.fill.${v}`), () => ed.style.fill, (v) => ed.applyStyle({ fill: v }));
+  const dash = seg<Dash>('dash', ['solid', 'dashed', 'dotted', 'draw'], (v) => msg(`style.dash.${v}`), () => ed.style.dash, (v) => ed.applyStyle({ dash: v }));
   const size = seg<Size>('size', ['s', 'm', 'l', 'xl'], (v) => v.toUpperCase(), () => ed.style.size, (v) => ed.applyStyle({ size: v }));
-  const font = seg<Font>('font', ['draw', 'sans', 'serif', 'mono'], (v) => t(`style.font.${v}`), () => ed.style.font, (v) => ed.applyStyle({ font: v }));
+  const font = seg<Font>('font', ['draw', 'sans', 'serif', 'mono'], (v) => msg(`style.font.${v}`), () => ed.style.font, (v) => ed.applyStyle({ font: v }));
   const heads = seg<Arrowheads>('arrowheads', ['none', 'end', 'both', 'dot'], (v) => ({ none: '—', end: '→', both: '↔', dot: '●' })[v], () => ed.style.arrowheads, (v) => ed.applyStyle({ arrowheads: v }));
-  const opacity = h('input', { type: 'range', min: 10, max: 100, step: 5, 'data-testid': 'opacity', 'aria-label': t('style.opacity') });
+  const opacity = h('input', { type: 'range', min: 10, max: 100, step: 5, 'data-testid': 'opacity', 'aria-label': msg('style.opacity') });
   opacity.addEventListener('input', () => ed.applyStyle({ opacity: Number(opacity.value) / 100 }));
-  const front = h('button', { class: 'btn', onclick: () => ed.bringToFront() }, t('style.front'));
-  const back = h('button', { class: 'btn', onclick: () => ed.sendToBack() }, t('style.back'));
+  const front = h('button', { class: 'btn', onclick: () => ed.bringToFront() }, msg('style.front'));
+  const back = h('button', { class: 'btn', onclick: () => ed.sendToBack() }, msg('style.back'));
   const group = h('button', { class: 'btn', 'data-testid': 'group', onclick: () => ed.toggleGroup() });
   const lock = h('button', { class: 'btn', 'data-testid': 'lock', onclick: () => ed.toggleLock() });
   const sync = () => {
@@ -443,15 +456,16 @@ function stylePanel(ed: Editor): HTMLElement {
   };
   ed.on('style', sync);
   ed.on('selection', sync);
+  ed.on('lang', sync);
   sync();
   return h('div', { class: 'panel stylepanel side', 'data-testid': 'style-panel' },
-    h('h4', {}, t('style.color')), swatches,
-    h('h4', {}, t('style.fill')), fill.el,
-    h('h4', {}, t('style.dash')), dash.el,
-    h('h4', {}, t('style.size')), size.el,
-    h('h4', {}, t('style.font')), font.el,
-    h('h4', {}, t('style.arrowheads')), heads.el,
-    h('h4', {}, t('style.opacity')), opacity,
+    h('h4', {}, msg('style.color')), swatches,
+    h('h4', {}, msg('style.fill')), fill.el,
+    h('h4', {}, msg('style.dash')), dash.el,
+    h('h4', {}, msg('style.size')), size.el,
+    h('h4', {}, msg('style.font')), font.el,
+    h('h4', {}, msg('style.arrowheads')), heads.el,
+    h('h4', {}, msg('style.opacity')), opacity,
     h('div', { class: 'row', style: 'margin-top:10px' }, front, back),
     h('div', { class: 'row', style: 'margin-top:6px' }, group, lock),
   );
@@ -460,8 +474,8 @@ function stylePanel(ed: Editor): HTMLElement {
 // ------------------------------------------------------------------ bottom left: undo/redo/zoom
 
 function bottomLeft(ed: Editor): HTMLElement {
-  const undo = h('button', { class: 'tool', 'data-tip': t('ctl.undo'), 'aria-label': t('ctl.undo'), 'data-testid': 'undo', onclick: () => ed.undo() }, '↶');
-  const redo = h('button', { class: 'tool', 'data-tip': t('ctl.redo'), 'aria-label': t('ctl.redo'), 'data-testid': 'redo', onclick: () => ed.redo() }, '↷');
+  const undo = h('button', { class: 'tool', 'data-tip': msg('ctl.undo'), 'aria-label': msg('ctl.undo'), 'data-testid': 'undo', onclick: () => ed.undo() }, '↶');
+  const redo = h('button', { class: 'tool', 'data-tip': msg('ctl.redo'), 'aria-label': msg('ctl.redo'), 'data-testid': 'redo', onclick: () => ed.redo() }, '↷');
   const pct = h('button', { class: 'zoom-pct', 'data-testid': 'zoom-pct', title: '100%', onclick: () => ed.zoomTo(1) });
   // the camera changes on every step of a pan: the text is written only when the rounded zoom
   // changes (a rewrite lays the bar out and paints it again, every step)
@@ -486,15 +500,15 @@ function bottomLeft(ed: Editor): HTMLElement {
   ed.doc.undoManager.on('stack-item-popped', update);
   update();
   return h('div', { class: 'panel bottomleft', 'data-testid': 'bottom-left' }, undo, redo, h('div', { class: 'sep' }),
-    h('button', { class: 'tool', 'data-tip': t('ctl.zoomOut'), 'aria-label': t('ctl.zoomOut'), 'data-testid': 'zoom-out', onclick: () => ed.zoomBy(-1) }, '−'),
+    h('button', { class: 'tool', 'data-tip': msg('ctl.zoomOut'), 'aria-label': msg('ctl.zoomOut'), 'data-testid': 'zoom-out', onclick: () => ed.zoomBy(-1) }, '−'),
     pct,
-    h('button', { class: 'tool', 'data-tip': t('ctl.zoomIn'), 'aria-label': t('ctl.zoomIn'), 'data-testid': 'zoom-in', onclick: () => ed.zoomBy(1) }, '+'),
-    h('button', { class: 'tool', 'data-tip': t('ctl.fit'), 'aria-label': t('ctl.fit'), 'data-testid': 'zoom-fit', onclick: () => ed.zoomToFit() }, '⤢'),
+    h('button', { class: 'tool', 'data-tip': msg('ctl.zoomIn'), 'aria-label': msg('ctl.zoomIn'), 'data-testid': 'zoom-in', onclick: () => ed.zoomBy(1) }, '+'),
+    h('button', { class: 'tool', 'data-tip': msg('ctl.fit'), 'aria-label': msg('ctl.fit'), 'data-testid': 'zoom-fit', onclick: () => ed.zoomToFit() }, '⤢'),
   );
 }
 
 function minimapPanel(ed: Editor): HTMLElement {
-  const panel = h('div', { class: 'panel bottomright', 'data-testid': 'minimap-panel', title: t('ctl.minimap') });
+  const panel = h('div', { class: 'panel bottomright', 'data-testid': 'minimap-panel', title: msg('ctl.minimap') });
   const inner = h('div', { class: 'mini' });
   panel.append(inner);
   new Minimap(ed, inner);
@@ -544,7 +558,7 @@ function toolbar(ed: Editor): HTMLElement {
       return;
     }
     const b = h('button', {
-      class: 'tool', 'data-tip': t(item.tip), 'aria-label': t(item.tip),
+      class: 'tool', 'data-tip': msg(item.tip), 'aria-label': msg(item.tip),
       'data-testid': `tool-${item.geo ?? item.id}`,
       onclick: () => (item.geo ? ed.setGeo(item.geo) : ed.setTool(item.id)),
     }, item.icon, item.key ? h('span', { class: 'k' }, item.key) : null);
@@ -553,11 +567,11 @@ function toolbar(ed: Editor): HTMLElement {
   };
   items.forEach(add);
   // more shapes
-  const more = h('button', { class: 'tool', id: 'more-shapes', 'data-tip': t('tool.more'), 'aria-label': t('tool.more'), 'data-testid': 'tool-more' }, '◇▾');
+  const more = h('button', { class: 'tool', id: 'more-shapes', 'data-tip': msg('tool.more'), 'aria-label': msg('tool.more'), 'data-testid': 'tool-more' }, '◇▾');
   const pop = h('div', { class: 'popover up geo-grid', 'data-owner': 'more-shapes', 'data-testid': 'geo-menu' });
   for (const k of GEO_KINDS) {
     if (k === 'rectangle' || k === 'ellipse') continue;
-    pop.append(h('button', { class: 'tool', title: t(`geo.${k}` as MessageKey), 'aria-label': t(`geo.${k}` as MessageKey), 'data-testid': `geo-${k}`, onclick: () => { ed.setGeo(k); pop.classList.remove('open'); } }, geoIcon(k)));
+    pop.append(h('button', { class: 'tool', title: msg(`geo.${k}` as MessageKey), 'aria-label': msg(`geo.${k}` as MessageKey), 'data-testid': `geo-${k}`, onclick: () => { ed.setGeo(k); pop.classList.remove('open'); } }, geoIcon(k)));
   }
   more.addEventListener('click', () => pop.classList.toggle('open'));
   bar.append(h('span', { class: 'anchor' }, more, pop));
@@ -593,8 +607,8 @@ function toolbar(ed: Editor): HTMLElement {
  * still has hidden tools. The chevrons page the bar; the selected tool is kept in view.
  */
 function scrollableToolbar(ed: Editor, bar: HTMLElement): HTMLElement {
-  const prev = h('button', { class: 'tb-nav prev', 'aria-label': t('ctl.toolsPrev'), title: t('ctl.toolsPrev'), 'data-testid': 'toolbar-prev', hidden: true }, '‹');
-  const next = h('button', { class: 'tb-nav next', 'aria-label': t('ctl.toolsNext'), title: t('ctl.toolsNext'), 'data-testid': 'toolbar-next', hidden: true }, '›');
+  const prev = h('button', { class: 'tb-nav prev', 'aria-label': msg('ctl.toolsPrev'), title: msg('ctl.toolsPrev'), 'data-testid': 'toolbar-prev', hidden: true }, '‹');
+  const next = h('button', { class: 'tb-nav next', 'aria-label': msg('ctl.toolsNext'), title: msg('ctl.toolsNext'), 'data-testid': 'toolbar-next', hidden: true }, '›');
   const wrap = h('div', { class: 'toolbar-wrap', 'data-testid': 'toolbar-wrap' }, bar, prev, next);
   const NAV = 34; // chevron width: a tool under a visible chevron is not reachable yet
   const update = () => {
@@ -637,14 +651,14 @@ function banner(ed: Editor): HTMLElement {
       const pres = ed.presenter();
       const manual = ed.followingUserId && !ed.followingPresenter ? ed.followingUserId : null;
       if (manual) {
-        const u = displayUser((x) => ed.doc.user(x), manual);
-        const name = (ed.conn && peers(ed.conn.awareness).find((p) => p.state.user?.id === manual)?.state.user?.name) || u.name;
-        show('following', t('app.following', { name: shortName(name) }), t('app.follow.stop'), () => ed.stopFollowing());
+        const live = ed.conn ? peers(ed.conn.awareness).find((p) => p.state.user?.id === manual)?.state.user : undefined;
+        const who = live?.name ? live : displayUser((x) => ed.doc.user(x), manual);
+        show('following', t('app.following', { name: shortName(who.name, who.anonymous) }), t('app.follow.stop'), () => ed.stopFollowing());
         return;
       }
       if (pres) {
         // someone presents: everyone else follows, this person's other tabs too; a follower may stop and follow again
-        const what = pres.self ? t('app.presenting.self') : t('app.presenting', { name: shortName(pres.name) });
+        const what = pres.self ? t('app.presenting.self') : t('app.presenting', { name: shortName(pres.name, pres.anonymous) });
         if (ed.followingPresenter) show('presenting', what, t('app.follow.stop'), () => ed.stopFollowing());
         else show('presenting', what, t('app.follow.again'), () => ed.followPresenter());
         return;
@@ -665,6 +679,7 @@ function banner(ed: Editor): HTMLElement {
   ed.on('notice', update);
   ed.on('status', update);
   ed.on('presence', update);
+  ed.on('lang', update);
   update();
   return el;
 }

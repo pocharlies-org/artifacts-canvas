@@ -70,6 +70,12 @@ svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 .pill.live::before { content: "●"; margin-right: 4px; }
 .pill.off { background: #f3f4f6; color: #6b7280; }
 .panels-btn { display: none; }
+/* the language selector (ui/lang.ts): the pill shows the code ("🌐 EN"); the native select covers
+   it, invisible, so a tap opens the system's picker. 16px keeps iOS from zooming in on focus. */
+.lang-pill { position: relative; display: inline-flex; align-items: center; gap: 3px; flex: none; cursor: pointer; font-weight: 600; }
+.lang-pill .lang-globe { font-size: 10.5px; }
+.lang-native { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.lang-pill:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
 .lbl-short, .lbl-icon { display: none; }
 .topright { z-index: 31; top: 12px; right: 12px; padding: 7px 10px; display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .avatars { display: flex; padding-left: 6px; }
@@ -129,7 +135,8 @@ svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 .seg button { flex: 1; text-align: center; padding: 5px 0; cursor: pointer; border: 0; background: none; font-size: 12px; }
 .seg button.on { background: #eef2ff; color: var(--blue); font-weight: 600; }
 .stylepanel input[type=range] { width: 100%; }
-.stylepanel .row { display: flex; gap: 6px; }
+/* a label too long for half the row (Russian) takes a row of its own */
+.stylepanel .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .stylepanel .row .btn { flex: 1; }
 
 .people { top: 62px; left: 12px; width: 230px; padding: 12px; font-size: 12.5px; max-height: calc(100vh - 160px); overflow: auto; }
@@ -251,6 +258,9 @@ body.present-mode .edge-handle, body.canvas-hidden .edge-handle { display: none 
   .panels-btn { display: inline-block; }
   .topleft { right: 12px; padding: 6px 8px; gap: 6px; }
   .topleft .title { max-width: 34vw; font-size: 12.5px; }
+  /* the annotations toggle as an icon, the language as its code: the title keeps its room */
+  .topleft .lbl-full, .topleft .lang-globe { display: none; }
+  .topleft .lbl-short { display: inline; }
   /* one row that fits a 360 px screen with "▶ Presentar" whole: 3 avatars and a "+N" chip, the
      follow button as an icon, tighter spacing (e2e/phone.spec.ts, the top bar tests) */
   .topright { top: 56px; left: 12px; right: auto; padding: 5px; gap: 3px; flex-wrap: nowrap; max-width: calc(100vw - 24px); overflow-x: auto; }

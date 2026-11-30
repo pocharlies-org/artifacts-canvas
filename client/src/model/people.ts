@@ -2,26 +2,38 @@ import { has, t } from '../i18n';
 import { personColor } from './colors';
 import type { Attribution, HistoryEntry, Shape, ShapeType, GeoKind, UserInfo } from './types';
 
-/** "Ana Torres" -> "Ana T."; anonymous pseudonyms and single names stay as they are. */
+/**
+ * The name to show. The server names an anonymous visitor "Anónimo NNNN" on the wire and in the
+ * document (docs/protocol.md; server/src/identity.ts), whatever the UI language: here it reads
+ * "Anonymous 4821" / "Anónimo 4821" / "Аноним 4821", the number kept. Other names are shown as given.
+ */
+export function localName(name: string, anonymous = false): string {
+  if (!anonymous) return name;
+  const m = /^Anónimo(?: (\d+))?$/.exec(name);
+  if (!m) return name;
+  return m[1] ? t('people.anon', { n: m[1] }) : t('people.anon.bare');
+}
+
+/** "Ana Torres" -> "Ana T."; anonymous pseudonyms (in the UI language) and single names stay whole. */
 export function shortName(name: string, anonymous = false): string {
-  if (anonymous) return name;
+  if (anonymous) return localName(name, true);
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) return name;
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
-/** First name for history lines ("Ana movió…"). */
+/** First name for history lines ("Ana moved…"). */
 export function firstName(name: string, anonymous = false): string {
-  if (anonymous) return name;
+  if (anonymous) return localName(name, true);
   return name.trim().split(/\s+/)[0] || name;
 }
 
 export function displayUser(users: (id: string) => UserInfo | undefined, id: string): { name: string; anonymous: boolean; color: string } {
   const u = users(id);
-  if (u) return { name: u.name, anonymous: u.anonymous, color: u.color || personColor(id, u.anonymous) };
+  if (u) return { name: localName(u.name, u.anonymous), anonymous: u.anonymous, color: u.color || personColor(id, u.anonymous) };
   const anon = id.startsWith('anon:');
   // anonymous ids are opaque (anon:<visitor id>); only a legacy anon:NNNN carries the number
-  const name = anon ? (/^anon:\d{4}$/.test(id) ? `Anónimo ${id.slice(5)}` : 'Anónimo') : id || '?';
+  const name = anon ? (/^anon:\d{4}$/.test(id) ? t('people.anon', { n: id.slice(5) }) : t('people.anon.bare')) : id || '?';
   return { name, anonymous: anon, color: personColor(id, anon) };
 }
 
@@ -67,7 +79,7 @@ export function describeHistory(e: HistoryEntry, users: (id: string) => UserInfo
   return t(key as never, { who: firstName(who.name, who.anonymous), what });
 }
 
-/** "Rectángulo · dibujado por Iván P." / "hoy 10:14 · editado por Ana T. 10:16" */
+/** "Rectangle · drawn by Iván P." / "today 10:14 · edited by Ana T. 10:16" */
 export function hoverLines(s: Shape, a: Attribution | undefined, users: (id: string) => UserInfo | undefined, now = Date.now()): [string, string] {
   const type = shapeTypeLabel(s.type, s.type === 'geo' ? s.geo : undefined, s.type === 'draw' ? s.highlight : undefined);
   if (!a) return [type, ''];
@@ -82,7 +94,7 @@ export function hoverLines(s: Shape, a: Attribution | undefined, users: (id: str
 }
 
 export function initials(name: string, anonymous: boolean): string {
-  if (anonymous) return 'A';
+  if (anonymous) return t('people.anon.bare').charAt(0).toUpperCase();
   const p = name.trim().split(/\s+/);
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?';
 }
