@@ -3,14 +3,15 @@ import type { Audience } from '../collab/presence';
 import { encodePath } from '../config';
 import { t } from '../i18n';
 import { h, msg } from './dom';
+import { langSelect } from './lang';
 import { decideVisibility, readLastUser, readPref, writeLastUser, writePref, type Visibility } from './canvas-pref';
 
 /**
  * Canvas shown or hidden (ui/canvas-pref.ts decides which at load). Hidden, the artifact looks
  * like the original page; a small pill opens the canvas ("✏️ Canvas · 3": the annotations in the
- * room), says who else is viewing and annotating, and links to the original (`?raw=1`, which the core serves
- * without the canvas). Shown, the full editor, with "Ocultar canvas" in the top bar. The body
- * carries `canvas-hidden` while hidden.
+ * room), says who else is viewing and annotating, links to the original (`?raw=1`, which the core
+ * serves without the canvas) and has the language selector (ui/lang.ts). Shown, the full editor,
+ * with "Hide canvas" in the top bar. The body carries `canvas-hidden` while hidden.
  */
 export interface VisibilityControl {
   /** Show or hide; `remember`: the user's choice (the toggle), kept for their next visits. */
@@ -75,7 +76,8 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   const people = h('span', { class: 'quiet-people', 'data-testid': 'canvas-people', hidden: true });
   const href = originalUrl(ed);
   const original = href ? h('a', { class: 'quiet-link', 'data-testid': 'canvas-original', href, rel: 'noreferrer' }, msg('canvas.original')) : null;
-  const bar = h('div', { class: 'quiet-bar', 'data-testid': 'canvas-quiet', role: 'toolbar' }, pill, people, original);
+  // the language too: a first visit opens hidden, and the top bar's selector is not on screen then
+  const bar = h('div', { class: 'quiet-bar', 'data-testid': 'canvas-quiet', role: 'toolbar' }, pill, people, original, langSelect({ bar: true }));
   root.append(bar);
 
   const syncCount = () => {

@@ -53,7 +53,7 @@ const ACCESS_LANGS: readonly AccessLang[] = ['en', 'es', 'ru'];
 const ACCESS_TEXT: Record<AccessLang, { title: string; body: string; link: string }> = {
   es: {
     title: 'Acceso necesario',
-    body: 'No tienes acceso a este lienzo. Abre el artifact: su página te dice por qué y, cuando se puede, te deja pedir acceso a quien lo publicó.',
+    body: 'No tienes acceso a este canvas. Abre el artifact: su página te dice por qué y, cuando se puede, te deja pedir acceso a quien lo publicó.',
     link: 'Abrir el artifact y pedir acceso',
   },
   en: {
@@ -63,7 +63,7 @@ const ACCESS_TEXT: Record<AccessLang, { title: string; body: string; link: strin
   },
   ru: {
     title: 'Нужен доступ',
-    body: 'У вас нет доступа к этому холсту. Откройте артефакт: на его странице сказано, почему, и, если это возможно, там можно запросить доступ у того, кто его опубликовал.',
+    body: 'У вас нет доступа к этому холсту. Откройте артефакт: на его странице сказано, почему; когда это возможно, там же можно запросить доступ у автора.',
     link: 'Открыть артефакт и запросить доступ',
   },
 };

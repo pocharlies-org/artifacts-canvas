@@ -1,16 +1,22 @@
-import { LANGS, LANG_NAMES, LANG_STORAGE_KEY, browserStorage, getLang, isLang, onLangChange, saveLang, setLang, type Lang } from '../i18n';
+import { LANGS, LANG_NAMES, LANG_STORAGE_KEY, browserStorage, getLang, isLang, langOf, onLangChange, saveLang, setLang, type Lang } from '../i18n';
 import { h, msg } from './dom';
 
 /**
- * The language selector of the top bar: a pill with the language's code ("🌐 EN") over a native
- * <select> that covers it, so a tap opens the phone's own picker and a keyboard or a screen reader
- * gets a labelled select. Each language is listed by its own name (English, Español, Русский). A
- * choice switches the page at once (no reload), is saved for the next visits and reaches the
- * user's other tabs (syncLangAcrossTabs). Order of precedence: i18n resolveLang.
+ * The language selector: a pill with the language's code ("🌐 EN") over a native <select> that
+ * covers it, so a tap opens the phone's own picker and a keyboard or a screen reader gets a
+ * labelled select. Each language is listed by its own name (English, Español, Русский). A choice
+ * switches the page at once (no reload), is saved for the next visits and reaches the user's other
+ * tabs (syncLangAcrossTabs). Order of precedence: i18n resolveLang.
+ *
+ * There are two, both always in the DOM and never shown together: the top bar's (canvas shown;
+ * data-testid `lang` / `lang-select`) and the quiet bar's (canvas hidden, ui/visibility.ts; `bar`:
+ * data-testid `lang-bar` / `lang-select-bar`), so a first visit, which opens hidden, can switch too.
+ * The editor's shortcuts leave a focused <select> alone (editor.ts isTyping).
  */
-export function langSelect(): HTMLElement {
+export function langSelect(opts: { bar?: boolean } = {}): HTMLElement {
+  const suffix = opts.bar ? '-bar' : '';
   const code = h('span', { class: 'lang-code', 'aria-hidden': 'true' });
-  const select = h('select', { class: 'lang-native', 'data-testid': 'lang-select', 'aria-label': msg('app.lang'), title: msg('app.lang') });
+  const select = h('select', { class: 'lang-native', 'data-testid': `lang-select${suffix}`, 'aria-label': msg('app.lang'), title: msg('app.lang') });
   for (const l of LANGS) select.append(h('option', { value: l, lang: l }, LANG_NAMES[l]));
   const sync = () => {
     const l = getLang();
@@ -22,7 +28,7 @@ export function langSelect(): HTMLElement {
   });
   onLangChange(sync);
   sync();
-  return h('span', { class: 'pill lang-pill', 'data-testid': 'lang' }, h('span', { class: 'lang-globe', 'aria-hidden': 'true' }, '🌐'), code, select);
+  return h('span', { class: 'pill lang-pill', 'data-testid': `lang${suffix}` }, h('span', { class: 'lang-globe', 'aria-hidden': 'true' }, '🌐'), code, select);
 }
 
 /** The user picked `l`: switch, and keep it for the next visits (and the other tabs). */
@@ -49,9 +55,22 @@ export function followLang(l: Lang) {
   }
 }
 
-/** A choice made in another tab of this browser applies here too (the storage event fires in the other tabs only). */
+/**
+ * The language a choice saved in another tab (a `storage` event) switches this page to, or null:
+ * another key, not a language, already this page's, or a page whose URL names its own language
+ * with a valid `?lang=` (it wins over the saved choice, resolveLang, so the other tab's choice
+ * neither switches it nor rewrites its URL).
+ */
+export function langFromOtherTab(key: string | null, newValue: string | null, current: Lang, search: string): Lang | null {
+  if (key !== LANG_STORAGE_KEY || !isLang(newValue) || newValue === current) return null;
+  if (langOf(new URLSearchParams(search).get('lang'))) return null;
+  return newValue;
+}
+
+/** A choice made in another tab of this browser applies here too (the storage event fires in the other tabs only), unless this page has its own `?lang=`. */
 export function syncLangAcrossTabs() {
   window.addEventListener('storage', (e) => {
-    if (e.key === LANG_STORAGE_KEY && isLang(e.newValue) && e.newValue !== getLang()) followLang(e.newValue);
+    const l = langFromOtherTab(e.key, e.newValue, getLang(), location.search);
+    if (l) followLang(l);
   });
 }

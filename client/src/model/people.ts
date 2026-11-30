@@ -1,4 +1,4 @@
-import { has, t } from '../i18n';
+import { getLang, has, t } from '../i18n';
 import { personColor } from './colors';
 import type { Attribution, HistoryEntry, Shape, ShapeType, GeoKind, UserInfo } from './types';
 
@@ -52,20 +52,37 @@ export function shapeArticle(type: ShapeType, geo?: GeoKind, highlight?: boolean
   return t(`a.${type}` as never);
 }
 
-export function formatTime(ts: number, now = Date.now()): string {
-  const d = new Date(ts);
-  const n = new Date(now);
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const sameDay = d.toDateString() === n.toDateString();
-  if (sameDay) return hm;
-  const y = new Date(now - 86400000);
-  if (d.toDateString() === y.toDateString()) return `${t('history.yesterday')} ${hm}`;
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`;
+/** One Intl.DateTimeFormat per language and kind: building one costs far more than using it, and the history formats every line. */
+const FORMATS = {
+  time: { hour: '2-digit', minute: '2-digit' },
+  date: { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(kind: keyof typeof FORMATS): Intl.DateTimeFormat {
+  const k = `${getLang()} ${kind}`;
+  let f = formatters.get(k);
+  if (!f) formatters.set(k, (f = new Intl.DateTimeFormat(getLang(), FORMATS[kind])));
+  return f;
 }
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/**
+ * When, in the UI language (Intl, the locale of getLang()): the time today ("10:14 AM" / "10:14"),
+ * "yesterday" and the time, else the day and month in the language's order and the time
+ * (en "11/08, 10:14 AM", es "8/11, 10:14", ru "08.11, 10:14").
+ */
+export function formatTime(ts: number, now = Date.now()): string {
+  const d = new Date(ts);
+  if (sameDay(d, new Date(now))) return dateFormat('time').format(d);
+  if (sameDay(d, new Date(now - 86400000))) return `${t('history.yesterday')} ${dateFormat('time').format(d)}`;
+  return dateFormat('date').format(d);
+}
+
+/** formatTime with "today" before a time of today. */
 export function formatTimeVerbose(ts: number, now = Date.now()): string {
   const s = formatTime(ts, now);
-  return /^\d\d:\d\d$/.test(s) ? `${t('history.today')} ${s}` : s;
+  return sameDay(new Date(ts), new Date(now)) ? `${t('history.today')} ${s}` : s;
 }
 
 export function describeHistory(e: HistoryEntry, users: (id: string) => UserInfo | undefined): string {

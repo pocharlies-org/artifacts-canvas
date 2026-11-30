@@ -222,6 +222,8 @@ export const en = {
   'image.freeing': 'The space of what you just deleted is being freed. Try again in a few seconds.',
   'artifact.loading': 'Loading artifact…',
   'artifact.failed': 'The artifact could not be loaded.',
+  /** a size: `n` already in the language's number format (i18n formatMB) */
+  'unit.mb': '{n} MB',
 } as const;
 
 export type MessageKey = keyof typeof en;

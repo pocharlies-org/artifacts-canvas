@@ -111,6 +111,121 @@ test('the other tabs of the browser follow a choice', async ({ browser }) => {
   await A.close();
 });
 
+test('a tab opened with ?lang= keeps its language when another tab picks one, and its URL is not rewritten', async ({ browser }) => {
+  const A = await open(browser, 'Ana', newRoom('i18n-tabs-explicit'));
+  const explicit = await A.page.context().newPage();
+  const url = new URL(A.page.url());
+  url.searchParams.set('lang', 'es');
+  await explicit.goto(url.toString());
+  await ready(explicit);
+  await expectChrome(explicit, 'es');
+  const before = explicit.url();
+  await A.page.getByTestId('lang-select').selectOption('ru');
+  await expectChrome(A.page, 'ru');
+  // the storage event has reached the other tab (it carries the new choice) and changed nothing there
+  await expect.poll(() => saved(explicit)).toBe('ru');
+  await explicit.waitForTimeout(300);
+  await expectChrome(explicit, 'es');
+  expect(explicit.url()).toBe(before);
+  // its own selector still works, and rewrites its own ?lang=
+  await explicit.getByTestId('lang-select').selectOption('en');
+  await expectChrome(explicit, 'en');
+  expect(new URL(explicit.url()).searchParams.get('lang')).toBe('en');
+  await A.close();
+});
+
+test('keys on the focused selector pick a language; the canvas shortcuts leave them alone', async ({ browser }) => {
+  const A = await open(browser, 'Ana', newRoom('i18n-keys'));
+  const p = A.page;
+  const state = () => p.evaluate(() => {
+    const ed = (window as any).__canvas.editor;
+    return { tool: ed.tool, ty: ed.camera.ty, hand: ed.stage.classList.contains('space') };
+  });
+  const before = await state();
+  expect(before.tool).toBe('select');
+  const sel = p.getByTestId('lang-select');
+  await sel.focus();
+  await expect(sel).toBeFocused();
+  // 'e' is the eraser's shortcut; on the select it is the type-ahead: "English" selected, it goes on to "Español"
+  await p.keyboard.press('e');
+  await expect.poll(() => lang(p)).toBe('es');
+  await expectChrome(p, 'es');
+  expect(await saved(p)).toBe('es');
+  expect(await state()).toEqual(before);
+  // ↓ pans the page on the canvas; on the select it picks the next language (Linux, Windows) or opens
+  // the list (macOS: then Escape closes it, the language unchanged)
+  await p.keyboard.press('ArrowDown');
+  if (process.platform !== 'darwin') {
+    await expect.poll(() => lang(p)).toBe('ru');
+    await expectChrome(p, 'ru');
+  }
+  await p.keyboard.press('Escape');
+  // Space is the hand on the canvas; on the select it opens the list
+  await sel.focus();
+  await p.keyboard.press('Space');
+  await p.keyboard.press('Escape');
+  expect(await state()).toEqual(before);
+  // with the focus back on the page, the shortcuts work again
+  await p.mouse.click(700, 450);
+  await p.keyboard.press('e');
+  await expect.poll(async () => (await state()).tool).toBe('eraser');
+  await A.close();
+});
+
+test('a first visit opens the canvas hidden, and the quiet bar has the selector: it switches the bar to Russian', async ({ browser }) => {
+  const room = newRoom('i18n-first-visit');
+  // someone else here, so the bar also says who is viewing (its longest content)
+  const B = await open(browser, 'Bea', room);
+  const A = await open(browser, 'Ana', room, { firstVisit: true, viewport: { width: 360, height: 780 }, mobile: true });
+  const p = A.page;
+  await expect(p.getByTestId('canvas-people')).toBeVisible();
+  expect(new URL(p.url()).searchParams.has('canvas')).toBe(false);
+  expect(await saved(p)).toBeNull();
+  await expect.poll(() => p.evaluate(() => document.body.classList.contains('canvas-hidden'))).toBe(true);
+  // the top bar's selector is hidden with the canvas; the bar's is on screen, whole, and takes the tap
+  await expect(p.getByTestId('lang-select')).toBeHidden();
+  const sel = p.getByTestId('lang-select-bar');
+  await expect(sel).toBeVisible();
+  await expect(sel).toHaveValue('en');
+  await expect(sel).toHaveAttribute('aria-label', 'Language');
+  const box = (await sel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  expect(box.y + box.height).toBeLessThanOrEqual(780);
+  expect(box.height).toBeGreaterThanOrEqual(18);
+  expect(await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute('data-testid'), [box.x + box.width / 2, box.y + box.height / 2])).toBe('lang-select-bar');
+  // the whole bar fits the phone (it takes two rows rather than push the pill off the screen)
+  const fits = async () => {
+    for (const id of ['canvas-quiet', 'canvas-show', 'canvas-people', 'canvas-original', 'lang-bar']) {
+      const r = (await p.getByTestId(id).boundingBox())!;
+      expect(r.x, id).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width, id).toBeLessThanOrEqual(360);
+    }
+  };
+  await fits();
+  await expect(p.getByTestId('canvas-show')).toHaveText('✏️ Canvas');
+  await expect(p.getByTestId('canvas-original')).toHaveText('View original');
+  await sel.selectOption('ru');
+  await expect.poll(() => lang(p)).toBe('ru');
+  await expect(p.getByTestId('canvas-show')).toHaveText('✏️ Холст');
+  await expect(p.getByTestId('canvas-show')).toHaveAttribute('aria-label', 'Показать холст');
+  await expect(p.getByTestId('canvas-original')).toHaveText('Открыть оригинал');
+  await expect(sel).toHaveAttribute('aria-label', 'Язык');
+  await expect(p.getByTestId('lang-bar')).toContainText('RU');
+  expect(await saved(p)).toBe('ru');
+  await expect(p.getByTestId('canvas-people')).toContainText('смотрят: 1');
+  // still within the phone in Russian
+  await fits();
+  await p.screenshot({ path: 'screenshots/i18n-quiet-bar-360-ru.png' });
+  // shown: the top bar's selector says the same
+  await p.getByTestId('canvas-show').click();
+  await expect(p.getByTestId('lang-select')).toBeVisible();
+  await expect(p.getByTestId('lang-select')).toHaveValue('ru');
+  await expect(p.getByTestId('lang-select-bar')).toBeHidden();
+  await A.close();
+  await B.close();
+});
+
 test('on a phone the selector is on screen and works', async ({ browser }) => {
   const A = await open(browser, 'Ana', newRoom('i18n-phone'), { viewport: { width: 360, height: 780 }, mobile: true });
   const p = A.page;
@@ -132,8 +247,8 @@ test('on a phone the selector is on screen and works', async ({ browser }) => {
 test('without storage (a sandbox where localStorage throws) the page opens and the selector still switches', async ({ browser }) => {
   const noStorage = "Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });";
   const errors: string[] = [];
-  const A = await open(browser, 'Ana', newRoom('i18n-nostorage'), { locale: 'ru-RU', initScript: noStorage });
-  A.page.on('pageerror', (e) => errors.push(e.message));
+  // listening from before the page opens: an error thrown while it loads counts too
+  const A = await open(browser, 'Ana', newRoom('i18n-nostorage'), { locale: 'ru-RU', initScript: noStorage, onPage: (p) => p.on('pageerror', (e) => errors.push(e.message)) });
   expect(await A.page.evaluate(() => { try { return typeof localStorage; } catch { return 'throws'; } })).toBe('throws');
   await expectChrome(A.page, 'ru');
   await A.page.getByTestId('lang-select').selectOption('es');

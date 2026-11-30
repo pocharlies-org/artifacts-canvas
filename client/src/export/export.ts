@@ -166,9 +166,10 @@ async function pdfPages(canvas: HTMLCanvasElement): Promise<PdfPage[]> {
   return pages;
 }
 
+/** "report-annotated": the artifact's name in ASCII and a fixed English suffix, never translated (the same file name in every UI language). */
 function fileBase(ed: Editor): string {
   const name = (ed.cfg.artifactPath.split('/').pop() || 'artifact').replace(/\.[a-z0-9]+$/i, '');
-  return `${name.replace(/[^\w.-]+/g, '_') || 'artifact'}-anotado`;
+  return `${name.replace(/[^\w.-]+/g, '_') || 'artifact'}-annotated`;
 }
 
 export function download(blob: Blob, filename: string) {

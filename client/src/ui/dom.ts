@@ -6,6 +6,13 @@ type Params = Record<string, string | number>;
  * A catalog text that follows the UI language. Given to h() as an attribute value or a child, it
  * is written now and written again on every change of language (setLang), wherever the element
  * is. Texts an update function computes use t() and redraw on the editor's 'lang' event instead.
+ *
+ * Two rules, or a switch of language undoes the code's work:
+ *   - an attribute or text node bound with msg() belongs to the binding: code must not change it
+ *     later (`el.title = …`, `node.textContent = …`), since the next setLang writes the catalog
+ *     text back over it. A text that changes with state is t() in an update function, not msg();
+ *   - msg() runs once, when the element is built: calling h() with a new msg() on every update
+ *     adds a binding each time (the old ones go only when their node is collected).
  */
 export class Msg {
   constructor(

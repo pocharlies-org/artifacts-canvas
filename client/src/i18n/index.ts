@@ -77,6 +77,16 @@ export function t(key: MessageKey, params?: Record<string, string | number>): st
   return s;
 }
 
+/** `n` in the current language's number format ("1.50" / "1,50"), with exactly `digits` decimals. */
+export function formatNumber(n: number, digits = 0): string {
+  return new Intl.NumberFormat(current, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+}
+
+/** `bytes` in MB (MiB) in the current language: "1.00 MB" / "1,00 MB" / "1,00 МБ" (the unit from the catalog, unit.mb). */
+export function formatMB(bytes: number, digits = 0): string {
+  return t('unit.mb', { n: formatNumber(bytes / 1024 / 1024, digits) });
+}
+
 /** Has key? (for optional keys such as a.geo.<kind>) */
 export function has(key: string): key is MessageKey {
   return key in en;

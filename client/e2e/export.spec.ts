@@ -19,7 +19,7 @@ test('export PNG and PDF of the current view and of the whole artifact', async (
     const dl = page.waitForEvent('download', { timeout: 30000 });
     await page.getByTestId(id).click();
     const d = await dl;
-    expect(d.suggestedFilename()).toBe(`sample-report-anotado${ext}`);
+    expect(d.suggestedFilename()).toBe(`sample-report-annotated${ext}`);
     const file = await d.path();
     const buf = fs.readFileSync(file!);
     expect(buf[0]).toBe(magic);

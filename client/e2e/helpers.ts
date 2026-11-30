@@ -17,8 +17,9 @@ export function newRoom(prefix: string): string {
  * `hash` ends the URL (`#s3`); `delayFrame` holds the artifact's frame back that many ms, so the
  * room is joined well before the page's load event; `holdIdentityMs` holds the relay's identity
  * message (its first) back that many ms, so the room's presence reaches the tab before its identity.
+ * `onPage` gets the page before it is opened (to listen for errors during the load).
  */
-export async function open(browser: Browser, name: string, room: string, opts: { artifact?: string; viewport?: { width: number; height: number }; lang?: string; locale?: string; deviceScaleFactor?: number; prodCsp?: boolean; query?: Record<string, string>; mobile?: boolean; initScript?: string; firstVisit?: boolean; colorScheme?: 'light' | 'dark'; fit?: boolean; hash?: string; delayFrame?: number; holdIdentityMs?: number } = {}): Promise<Opened> {
+export async function open(browser: Browser, name: string, room: string, opts: { artifact?: string; viewport?: { width: number; height: number }; lang?: string; locale?: string; deviceScaleFactor?: number; prodCsp?: boolean; query?: Record<string, string>; mobile?: boolean; initScript?: string; firstVisit?: boolean; colorScheme?: 'light' | 'dark'; fit?: boolean; hash?: string; delayFrame?: number; holdIdentityMs?: number; onPage?: (page: Page) => void } = {}): Promise<Opened> {
   const ctx = await browser.newContext({
     viewport: opts.viewport ?? { width: 1440, height: 900 }, deviceScaleFactor: opts.deviceScaleFactor, acceptDownloads: true,
     // the browser's language picks the UI language (i18n resolveLang): English unless a spec asks
@@ -52,6 +53,8 @@ export async function open(browser: Browser, name: string, room: string, opts: {
   }
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`[${name}] pageerror`, e.message));
+  // listeners a spec needs from the first byte (a pageerror during load), before the page is opened
+  opts.onPage?.(page);
   const q = new URLSearchParams({ room, as: name });
   if (opts.lang) q.set('lang', opts.lang);
   if (opts.prodCsp) q.set('csp', 'prod'); // the dev server then sends the production wrapper CSP

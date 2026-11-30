@@ -195,6 +195,8 @@ body.canvas-hidden .quiet-bar { display: flex; position: fixed; right: 12px; bot
 .prow.viewing .dot { background: transparent; border: 2px solid; box-sizing: border-box; }
 .prow.annotating .tag { color: #15803d; font-weight: 600; }
 .quiet-link { color: #374151; padding: 0 10px 0 2px; white-space: nowrap; }
+/* the language selector in the quiet bar (a first visit opens hidden, without the top bar): the top bar's pill */
+.quiet-bar .lang-pill { padding: 5px 9px; margin-right: 2px; font-size: 12px; }
 
 /* ---------- dark artifacts: dark chrome (body.theme-dark, from the artifact's background) ---------- */
 body.theme-dark { --ink: #e5e7eb; --muted: #9ca3af; --line: #374151; --panel: #1f2937; --panel-rgb: 31, 41, 55; }
@@ -288,6 +290,11 @@ body.present-mode .edge-handle, body.canvas-hidden .edge-handle { display: none 
   .bottomright { display: none; }
   .banner { top: 102px; max-width: calc(100vw - 24px); }
   .geo-grid.open { position: fixed; bottom: 70px; left: 12px; right: 12px; transform: none; grid-template-columns: repeat(6, 1fr); }
+}
+/* phones: the quiet bar (canvas hidden) keeps to the screen; with people here and the language it takes
+   two rows rather than push the "Canvas" pill off the left edge (e2e/i18n.spec.ts, the first visit) */
+@media (max-width: 760px) {
+  body.canvas-hidden .quiet-bar { max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; border-radius: 20px; }
 }
 /* phones of 380 px and less (360 is common): the hide button is an icon too, its label in aria-label and title */
 @media (max-width: 380px) {

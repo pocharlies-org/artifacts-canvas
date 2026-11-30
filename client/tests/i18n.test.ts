@@ -5,10 +5,11 @@ import { en } from '../src/i18n/en';
 import { es } from '../src/i18n/es';
 import { ru } from '../src/i18n/ru';
 import {
-  DEFAULT_LANG, LANGS, catalogs, getLang, langOf, readSavedLang, resolveLang, saveLang, setLang, t, type Lang,
+  DEFAULT_LANG, LANGS, catalogs, formatMB, getLang, langOf, readSavedLang, resolveLang, saveLang, setLang, t, type Lang,
 } from '../src/i18n';
 import { resolveConfig } from '../src/config';
-import { describeHistory, displayUser, firstName, hoverLines, initials, localName, shortName } from '../src/model/people';
+import { describeHistory, displayUser, firstName, formatTime, formatTimeVerbose, hoverLines, initials, localName, shortName } from '../src/model/people';
+import { langFromOtherTab } from '../src/ui/lang';
 import { boldNames } from '../src/render/overlay';
 
 /**
@@ -52,7 +53,7 @@ describe('t()', () => {
     setLang('es');
     expect(t('app.follow', { name: 'Ana' })).toBe('Seguir a Ana');
     setLang('ru');
-    expect(t('app.follow', { name: 'Ana' })).toBe('Следовать за Ana');
+    expect(t('app.follow', { name: 'Ana' })).toBe('Следовать за: Ana');
     setLang('en');
     expect(t('app.follow', { name: 'Ana' })).toBe('Follow Ana');
   });
@@ -130,6 +131,69 @@ describe('the saved choice never throws', () => {
     expect(readSavedLang(s)).toBe('es');
     m.set('canvas.lang', 'fr');
     expect(readSavedLang(s)).toBeNull();
+  });
+});
+
+describe('langFromOtherTab: a choice saved in another tab', () => {
+  it('switches a page without ?lang= to it', () => {
+    expect(langFromOtherTab('canvas.lang', 'ru', 'en', '')).toBe('ru');
+    expect(langFromOtherTab('canvas.lang', 'es', 'en', '?room=x&canvas=1')).toBe('es');
+  });
+  it('leaves alone a page whose URL names its language with a valid ?lang=, whatever the case or region', () => {
+    expect(langFromOtherTab('canvas.lang', 'ru', 'es', '?lang=es')).toBeNull();
+    expect(langFromOtherTab('canvas.lang', 'ru', 'en', '?room=x&lang=EN')).toBeNull();
+    expect(langFromOtherTab('canvas.lang', 'en', 'es', '?lang=es-ES')).toBeNull();
+  });
+  it('an invalid ?lang= does not count (resolveLang ignores it too)', () => {
+    expect(langFromOtherTab('canvas.lang', 'ru', 'en', '?lang=fr')).toBe('ru');
+    expect(langFromOtherTab('canvas.lang', 'ru', 'en', '?lang=')).toBe('ru');
+  });
+  it('ignores another key, a value that is no language, and the language the page already has', () => {
+    expect(langFromOtherTab('other', 'ru', 'en', '')).toBeNull();
+    expect(langFromOtherTab('canvas.lang', 'fr', 'en', '')).toBeNull();
+    expect(langFromOtherTab('canvas.lang', null, 'en', '')).toBeNull();
+    expect(langFromOtherTab('canvas.lang', 'en', 'en', '')).toBeNull();
+  });
+});
+
+describe('numbers and times in the UI language (Intl)', () => {
+  it('sizes: the language\'s decimal mark and the catalog\'s unit', () => {
+    const MiB = 1024 * 1024;
+    setLang('en');
+    expect(formatMB(MiB, 2)).toBe('1.00 MB');
+    expect(formatMB(1.5 * MiB, 1)).toBe('1.5 MB');
+    expect(formatMB(5 * MiB)).toBe('5 MB');
+    setLang('es');
+    expect(formatMB(MiB, 2)).toBe('1,00 MB');
+    setLang('ru');
+    expect(formatMB(1.5 * MiB, 1)).toBe('1,5 МБ');
+    setLang('en');
+  });
+
+  it('times: today the time, yesterday "yesterday" and the time, else day and month in the language\'s order', () => {
+    const now = new Date(2026, 10, 9, 10, 20).getTime();
+    const today = new Date(2026, 10, 9, 10, 14).getTime();
+    const yesterday = new Date(2026, 10, 8, 16, 5).getTime();
+    const earlier = new Date(2026, 10, 3, 9, 7).getTime();
+    setLang('en');
+    expect(formatTime(today, now)).toMatch(/^10:14\s?AM$/u);
+    expect(formatTimeVerbose(today, now)).toMatch(/^today 10:14\s?AM$/u);
+    expect(formatTime(yesterday, now)).toMatch(/^yesterday 04:05\s?PM$/u);
+    // month first in English
+    expect(formatTime(earlier, now)).toMatch(/^11\/03,? 09:07\s?AM$/u);
+    setLang('es');
+    expect(formatTime(today, now)).toBe('10:14');
+    expect(formatTimeVerbose(today, now)).toBe('hoy 10:14');
+    expect(formatTime(yesterday, now)).toBe('ayer 16:05');
+    // day first
+    expect(formatTime(earlier, now)).toMatch(/^0?3\/11,? 0?9:07$/);
+    expect(formatTimeVerbose(earlier, now)).toBe(formatTime(earlier, now));
+    setLang('ru');
+    expect(formatTime(today, now)).toBe('10:14');
+    expect(formatTimeVerbose(today, now)).toBe('сегодня 10:14');
+    expect(formatTime(yesterday, now)).toBe('вчера 16:05');
+    expect(formatTime(earlier, now)).toMatch(/^03\.11,? 09:07$/);
+    setLang('en');
   });
 });
 
@@ -341,35 +405,90 @@ function callArgs(code: string, open: number): [number, number][] {
 
 const TEXT_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'alt', 'aria-description', 'data-tip']);
 
-/** Is this literal text for a person to read? Any accented or non-Latin letter, or two words or more with a space. `strict`: any word (document.title). */
-function looksLikeText(text: string, strict: boolean): boolean {
-  const words = text.match(/\p{L}{2,}/gu) ?? [];
-  if (/[^\x00-\x7F]/.test(text) && /\p{L}/u.test(text.replace(/[\x00-\x7F]/g, ''))) return true;
-  if (strict) return words.length > 0;
-  return text.includes(' ') && words.length >= 2;
+/** Is this literal text for a person to read? Any word (two letters or more), or any accented or non-Latin letter. `html`: the text between the tags. */
+function looksLikeText(text: string, html = false): boolean {
+  if (html) text = text.replace(/<[^>]*>/g, ' ').replace(/&#?\w+;/g, ' ');
+  return /\p{L}{2,}/u.test(text) || (/[^\x00-\x7F]/.test(text) && /\p{L}/u.test(text.replace(/[\x00-\x7F]/g, '')));
 }
 
-/** Literal UI text in `src`: string literals that reach the user through a text sink. */
+const KEYWORDS = new Set(['typeof', 'new', 'void', 'delete', 'await', 'yield', 'in', 'of', 'instanceof', 'true', 'false', 'null', 'undefined', 'this', 'return', 'case']);
+
+/**
+ * What makes up the value of the expression code[from, to): its string literals and the plain
+ * identifiers in it, at the top of the expression or in grouping parentheses (a ternary's branches,
+ * `a || 'b'`, a template's `${…}`), but not inside the arguments of a call (t('key'), join(', '), a
+ * nested h() and its attributes), an object literal or an index, and not a literal compared with
+ * `===` / `!==` or tested with `in` (typeof v === 'string').
+ */
+function valueParts(code: string, from: number, to: number): { lits: number[]; ids: string[] } {
+  const lits: number[] = [];
+  const ids: string[] = [];
+  const stack: boolean[] = [];
+  let hidden = 0;
+  const before = (j: number) => code.slice(from, j).trimEnd();
+  for (let j = from; j < to; j++) {
+    const c = code[j];
+    if (c === '(' || c === '[' || c === '{') {
+      // a call (also generic: seg<Fill>(…)), an index or an object hides; a grouping parenthesis or an array does not
+      const hides = c === '{' || /[\w$)\]]$|[\w$]\s*<[\w$.,\s|[\]<>]*>$/.test(before(j));
+      stack.push(hides);
+      if (hides) hidden++;
+    } else if (c === ')' || c === ']' || c === '}') {
+      if (stack.pop()) hidden--;
+    } else if (c === '§') {
+      const m = /^§(\d+)§/.exec(code.slice(j, j + 12))!;
+      j += m[0].length - 1;
+      if (hidden) continue;
+      const compared = /(?:[=!]==?|\bin|\bcase)$/.test(before(j - m[0].length + 1)) || /^\s*(?:[=!]==?|in\b)/.test(code.slice(j + 1, to));
+      if (!compared) lits.push(Number(m[1]));
+    } else if (/[A-Za-z_$]/.test(c) && !/[\w$]/.test(code[j - 1] ?? '')) {
+      const id = /^[A-Za-z_$][\w$]*/.exec(code.slice(j, to))![0];
+      // a plain name: not a property (a.b), and not called or reached into (f(), x.el, x[i])
+      const prop = /\.$/.test(before(j));
+      const used = /^\s*(?:\(|\.|\?\.|\[|<)/.test(code.slice(j + id.length, to));
+      if (!hidden && !prop && !used && !KEYWORDS.has(id)) ids.push(id);
+      j += id.length - 1;
+    }
+  }
+  return { lits, ids };
+}
+
+/**
+ * Literal UI text in `src`: string literals that reach the user through a text sink. Every sink
+ * here is unambiguous (what it gets is read by a person), so any word counts: an `h()` child, a
+ * `title` / `aria-label` / `data-tip` / `placeholder` / `alt` (attribute, property or h() attribute),
+ * `dataset.tip`, `textContent` / `innerText` / `innerHTML` (the text between the tags), `append` /
+ * `prepend` / `replaceChildren`, a toast, `alert` / `confirm` / `prompt`, `document.title`. A
+ * variable given to a sink is followed one level: `const label = 'Share'; el.textContent = label`.
+ */
 export function scanSource(src: string): string[] {
   const { code, lits } = lex(src);
   const found: string[] = [];
   // a catalog key, t('app.live') / msg('app.live'), is not text
   const keys = new Set([...code.matchAll(/(?<![\w$.])(?:t|msg|has)\s*\(\s*§(\d+)§/g)].map((m) => Number(m[1])));
-  const check = (from: number, to: number, sink: string, opts: { html?: boolean; strict?: boolean } = {}) => {
-    for (const m of code.slice(from, to).matchAll(/§(\d+)§/g)) {
-      if (keys.has(Number(m[1]))) continue;
-      let text = lits[Number(m[1])].text;
-      if (opts.html) text = text.replace(/<[^>]*>/g, ' ');
-      if (looksLikeText(text, !!opts.strict)) found.push(`${sink}: ${JSON.stringify(lits[Number(m[1])].text)}`);
+  // string variables, one level: const x = 'text' (or a ternary of texts); the names given to a sink are looked up here
+  const vars = new Map<string, number[]>();
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=(?!=)/g)) {
+    const from = m.index! + m[0].length;
+    const { lits: l } = valueParts(code, from, exprEnd(code, from, true));
+    if (l.length) vars.set(m[1], [...(vars.get(m[1]) ?? []), ...l]);
+  }
+  const check = (from: number, to: number, sink: string, opts: { html?: boolean } = {}) => {
+    const parts = valueParts(code, from, to);
+    const hits = [...parts.lits.map((n) => ({ n, via: '' }))];
+    for (const id of parts.ids) for (const n of vars.get(id) ?? []) hits.push({ n, via: ` (via ${id})` });
+    for (const { n, via } of hits) {
+      if (keys.has(n)) continue;
+      if (looksLikeText(lits[n].text, opts.html)) found.push(`${sink}: ${JSON.stringify(lits[n].text)}${via}`);
     }
   };
   const docTitle = new Set<number>();
   for (const m of code.matchAll(/\bdocument\.title\s*=(?!=)/g)) {
     docTitle.add(m.index! + 'document'.length);
     const from = m.index! + m[0].length;
-    check(from, exprEnd(code, from, false), 'document.title', { strict: true });
+    check(from, exprEnd(code, from, false), 'document.title');
   }
-  for (const m of code.matchAll(/\.(textContent|innerText|title|placeholder|ariaLabel|innerHTML|outerHTML)\s*=(?!=)/g)) {
+  for (const m of code.matchAll(/\.(textContent|innerText|title|placeholder|ariaLabel|alt|innerHTML|outerHTML|dataset\.tip)\s*=(?!=)/g)) {
     if (docTitle.has(m.index!)) continue;
     const from = m.index! + m[0].length;
     check(from, exprEnd(code, from, false), m[1], { html: /HTML/.test(m[1]) });
@@ -379,20 +498,25 @@ export function scanSource(src: string): string[] {
     const from = m.index! + m[0].length;
     check(from, exprEnd(code, from, true), `setAttribute(${lits[Number(m[1])].text})`);
   }
+  // an attribute in an object (h()'s attributes): title: …, 'aria-label': …, 'data-tip': …
   for (const m of code.matchAll(/(?:§(\d+)§|\b(title|placeholder|alt))\s*:(?!:)/g)) {
     const key = m[2] ?? lits[Number(m[1])].text;
     if (!TEXT_ATTRS.has(key)) continue;
     const from = m.index! + m[0].length;
     check(from, exprEnd(code, from, true), `${key}:`);
   }
-  for (const m of code.matchAll(/\b(toast|toastFn|alert|confirm|prompt|insertAdjacentText|createTextNode)\s*\(/g)) {
+  // calls whose arguments are text: all of them (insertAdjacent*: the second)
+  for (const m of code.matchAll(/(?<![\w$])(toast|toastFn|alert|confirm|prompt|createTextNode|insertAdjacentText|insertAdjacentHTML|append|prepend|replaceChildren)\s*\(/g)) {
+    // URLSearchParams / FormData / Headers .append(name, value) take no text
+    if (m[1] === 'append' && /(?:params|searchParams|query|form|formData|fd|headers)\s*\.\s*$/i.test(code.slice(Math.max(0, m.index! - 40), m.index!))) continue;
     const open = m.index! + m[0].length - 1;
-    for (const [a, b] of callArgs(code, open)) check(a, b, `${m[1]}()`);
+    const args = callArgs(code, open);
+    for (const [a, b] of /^insertAdjacent/.test(m[1]) ? args.slice(1) : args) check(a, b, `${m[1]}()`, { html: m[1] === 'insertAdjacentHTML' });
   }
-  // h(tag, attrs, ...children): a child given as a literal
+  // h(tag, attrs, ...children): a literal anywhere in a child (a ternary's branches, a template)
   for (const m of code.matchAll(/(?<![\w$.])h\s*\(/g)) {
     const open = m.index! + m[0].length - 1;
-    for (const [a, b] of callArgs(code, open).slice(2)) if (/^\s*§\d+§\s*$/.test(code.slice(a, b))) check(a, b, 'h() child');
+    for (const [a, b] of callArgs(code, open).slice(2)) check(a, b, 'h() child');
   }
   return found;
 }
@@ -410,7 +534,8 @@ function sourceFiles(dir: string): string[] {
 
 describe('source scan: no UI text outside the catalogs', () => {
   it('finds literal text in every sink it knows', () => {
-    const cases: [string, string][] = [
+    // [source, the sink, how many literals]
+    const cases: [string, string, number?][] = [
       ["el.textContent = 'Hola mundo';", 'textContent'],
       ['btn.title = "Open the panel";', 'title'],
       ["el.placeholder = 'Type here';", 'placeholder'],
@@ -427,19 +552,42 @@ describe('source scan: no UI text outside the catalogs', () => {
       ["confirm('Delete everything?')", 'confirm()'],
       ['document.title = `${title} · canvas`;', 'document.title'],
       ["el.textContent = on\n  ? 'Seguir a alguien'\n  : t('x');", 'textContent'],
+      // one word is text too in a sink that only takes text (the review's 11 injections, DO-33051)
+      ["h('button', { class: 'btn' }, 'Share');", 'h() child'],
+      ["h('button', { class: 'btn', title: 'Export' });", 'title:'],
+      ["el.textContent = 'Share';", 'textContent'],
+      ["el.textContent = 'part';", 'textContent'],
+      ["h('button', {}, on ? 'Follow someone' : 'Stop following');", 'h() child', 2],
+      ["h('span', {}, on ? t('app.follow.stop') : 'Follow');", 'h() child'],
+      ["h('span', {}, `Following ${x} now`);", 'h() child'],
+      ["h('span', {}, icon, (busy && 'Working'));", 'h() child'],
+      ["el.append('Share');", 'append()'],
+      ["el.prepend(icon, ' Share');", 'prepend()'],
+      ["el.replaceChildren('Share');", 'replaceChildren()'],
+      ["el.dataset.tip = 'Pencil';", 'dataset.tip'],
+      ["h('button', { 'data-tip': 'Pencil' });", 'data-tip:'],
+      ["el.setAttribute('data-tip', 'Pencil');", 'setAttribute(data-tip)'],
+      ["el.ariaLabel = 'Close';", 'ariaLabel'],
+      ["alert('Oops');", 'alert()'],
+      ["document.title = 'Canvas';", 'document.title'],
+      ["el.insertAdjacentText('beforeend', 'Share');", 'insertAdjacentText()'],
+      // a variable given to a sink, one level
+      ["const label = 'Share';\nel.textContent = label;", 'textContent'],
+      ["const label = on ? 'Follow' : 'Stop following';\nh('b', {}, label);", 'h() child', 2],
+      ["let tip: string = 'Pencil';\nh('button', { title: tip });", 'title:'],
     ];
-    for (const [src, sink] of cases) {
+    for (const [src, sink, n = 1] of cases) {
       const found = scanSource(src);
-      expect(found.length, src).toBe(1);
-      expect(found[0].startsWith(`${sink}: `), `${src} -> ${found[0]}`).toBe(true);
+      expect(found.length, `${src} -> ${JSON.stringify(found)}`).toBe(n);
+      for (const f of found) expect(f.startsWith(`${sink}: `), `${src} -> ${f}`).toBe(true);
     }
   });
 
   it('leaves alone what is not UI text (the false positives of a plain word scan included)', () => {
     const clean = [
-      "el.textContent = 'part';",
-      "el.textContent = 'side';",
+      // words in test code are no UI text, and the scan reads client/src only (sourceFiles)
       "test('the side panel goes over the page', () => { expect(x).toBe('over') });",
+      "const kind = 'part'; el.dataset.side = 'side';",
       "el.className = 'panel topleft';",
       "h('div', { class: 'btn small', 'data-testid': 'some test id' });",
       "h('span', { class: 'lbl-short lbl-word' }, msg('canvas.hide.short'));",
@@ -460,6 +608,15 @@ describe('source scan: no UI text outside the catalogs', () => {
       "el.setAttribute('data-testid', 'remote cursor here');",
       "const o = { title: string };",
       "el.setAttribute('transform', `translate(${x} ${y})`);",
+      // a nested h()'s attributes, a call's arguments, a comparison: not the child's text
+      "h('div', {}, h('span', { class: 'lbl-full', title: msg('app.lang') }), ' ');",
+      "h('span', {}, String(n).padStart(2, '0'), names.join(', '));",
+      "el.append(typeof c === 'string' ? document.createTextNode(c) : c);",
+      "h('span', { title: typeof v === 'string' ? v : '' });",
+      "url.searchParams.append('lang', l);",
+      "el.insertAdjacentText('beforeend', s);",
+      "const cls = 'panel topleft';\nel.className = cls;\nel.textContent = t('app.live');",
+      "const key = 'app.live';\nel.textContent = t(key);",
     ];
     for (const src of clean) expect(scanSource(src), src).toEqual([]);
   });

@@ -26,7 +26,7 @@ import { FONT_FAMILY, layoutText } from '../render/text';
 import { DEFAULT_PREFIX, RESERVED, type CanvasConfig } from '../config';
 import { TOOLS, nudgeSelection as TOOLS_NUDGE, type ToolId, type Tool, type PointerInfo } from '../tools/tools';
 import { Overlay } from '../render/overlay';
-import { getLang, onLangChange, t } from '../i18n';
+import { formatMB, getLang, onLangChange, t } from '../i18n';
 import { own } from '../model/colors';
 
 /** 'lang': the UI language changed (i18n setLang); every text an update function computes is written again. */
@@ -1520,7 +1520,7 @@ export class Editor {
     // else (svg, bmp, avif, ...) is re-encoded through a canvas
     const dataUrl = encodeImage(img, url, file.type, max);
     if (!dataUrl || dataUrl.length * 0.75 > max) {
-      this.toast(t('image.tooLarge', { max: `${Math.round(max / 1024 / 1024)} MB` }));
+      this.toast(t('image.tooLarge', { max: formatMB(max, 0) }));
       return;
     }
     this.insertImageData(dataUrl, img.naturalWidth, img.naturalHeight, at);
@@ -1562,7 +1562,7 @@ export class Editor {
     let room = roomBytes(this.doc.doc, this.doc.ledger);
     if (wouldOverfill(room, adding, cap) && this.doc.collectUnreferencedAssets() > 0) room = roomBytes(this.doc.doc, this.doc.ledger);
     if (wouldOverfill(room, adding, cap)) {
-      this.toast(t('image.canvasFull', { max: `${(cap / 1024 / 1024).toFixed(cap < 2 * 1024 * 1024 ? 2 : 1)} MB` }));
+      this.toast(t('image.canvasFull', { max: formatMB(cap, cap < 2 * 1024 * 1024 ? 2 : 1) }));
       this.canvasFullRefusals++;
       return false;
     }
@@ -1950,10 +1950,15 @@ function round(n: number) {
   return Math.round(n * 10) / 10;
 }
 
+/**
+ * A key meant for a control, not for the canvas: a text field, an editable element, or a <select>
+ * (the language selector: its arrows, type-ahead letters and Space pick an option, they must not
+ * pan, switch the tool or turn on the hand).
+ */
 function isTyping(t: EventTarget | null): boolean {
   const e = t as HTMLElement | null;
   if (!e) return false;
-  return e.tagName === 'TEXTAREA' || e.tagName === 'INPUT' || e.isContentEditable;
+  return e.tagName === 'TEXTAREA' || e.tagName === 'INPUT' || e.tagName === 'SELECT' || e.isContentEditable;
 }
 
 function readAsDataUrl(f: File): Promise<string> {

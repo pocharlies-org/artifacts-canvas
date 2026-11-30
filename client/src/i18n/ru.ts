@@ -4,8 +4,10 @@ import type { Catalog } from './en';
  * Russian. Notes for translators:
  *   - `a.*` and `a.geo.*` are the object of the history verbs, so they are in the accusative
  *     ("добавил(а) линию"); `shape.*` and `geo.*` are labels, in the nominative.
- *   - Names are never declined (they come from the identity, often in Latin script): phrases put
- *     them where no case ending is needed ("автор: {name}", "Следовать за {name}").
+ *   - Names are never declined (they come from the identity, often in Latin script or in a form
+ *     the code cannot inflect): a phrase never puts one where Russian grammar wants a case ending.
+ *     After a preposition or a verb that governs a case ("за" + instrumental), a colon comes first,
+ *     which licenses the nominative ("автор: {name}", "Следовать за: {name}").
  *   - Counts go after a colon ("смотрят: {n}"), so no plural form depends on the number.
  *   - "Холст" is the canvas, "пометки" the annotations, "артефакт" the artifact.
  */
@@ -18,10 +20,10 @@ export const ru: Catalog = {
   'app.annotations.hidden': 'Пометки: скрыты',
   'app.annotations.show': 'Показать пометки',
   'app.annotations.hide': 'Скрыть пометки',
-  'app.follow': 'Следовать за {name}',
+  'app.follow': 'Следовать за: {name}',
   'app.follow.none': 'Следовать за…',
   'app.follow.stop': 'Перестать следовать',
-  'app.following': 'Вы следуете за {name}',
+  'app.following': 'Вы следуете за: {name}',
   'app.present': '▶ Показ',
   'app.present.stop': '■ Завершить показ',
   'app.presenting': '{name} ведёт показ',
@@ -44,7 +46,7 @@ export const ru: Catalog = {
   'app.notice.readonly': 'Вы можете только просматривать пометки.',
   'app.notice.rate-limited': 'Слишком много изменений подряд: сервер приостановил соединение. Через несколько секунд оно восстановится само, ваши изменения сохранены.',
   'app.notice.too-large': 'Холст достиг максимального размера.',
-  'app.notice.too-costly': 'Это изменение слишком велико, чтобы применить его целиком; удаляйте фигуры по частям.',
+  'app.notice.too-costly': 'Это изменение слишком велико, чтобы применить его целиком; удаляйте меньше фигур за раз.',
   'app.notice.shutdown': 'Сервер перезапускается; переподключение…',
   'app.notice.busy': 'Сервер занят; переподключение…',
   'app.notice.closed': 'Сервер закрыл соединение ({code}).',
@@ -74,14 +76,14 @@ export const ru: Catalog = {
   'verb.create': '{who} добавил(а) {what}',
   'verb.create.draw': '{who} нарисовал(а) {what}',
   'verb.move': '{who} переместил(а) {what}',
-  'verb.resize': '{who} масштабировал(а) {what}',
+  'verb.resize': '{who} изменил(а) размер {what}',
   'verb.rotate': '{who} повернул(а) {what}',
   'verb.edit': '{who} отредактировал(а) {what}',
-  'verb.style': '{who} переоформил(а) {what}',
+  'verb.style': '{who} изменил(а) стиль {what}',
   'verb.delete': '{who} удалил(а) {what}',
   'verb.order': '{who} переместил(а) {what} на другой слой',
   'verb.group': '{who} сгруппировал(а) {what}',
-  'verb.lock': '{who} закрепил(а) {what}',
+  'verb.lock': '{who} заблокировал(а) {what}',
   'what.owned': '{what} (автор: {owner})',
 
   'shape.draw': 'Штрих',
@@ -150,7 +152,7 @@ export const ru: Catalog = {
   'tool.more': 'Фигуры: треугольник, ромб, звезда, облако, галочка, крестик…',
   'tool.frame': 'Рамка (F)',
   'tool.image': 'Изображение / вставить снимок экрана',
-  'tool.laser': 'Лазерная указка (K): удерживайте, чтобы показать; след исчезает сам',
+  'tool.laser': 'Лазерная указка (K): держите, чтобы указывать; след исчезает сам',
 
   'ctl.undo': 'Отменить (⌘Z)',
   'ctl.redo': 'Повторить (⇧⌘Z)',
@@ -192,12 +194,12 @@ export const ru: Catalog = {
   'style.font.mono': 'Mono',
   'style.arrowheads': 'Наконечники',
   'style.opacity': 'Непрозрачность',
-  'style.front': 'Выше всех',
-  'style.back': 'Ниже всех',
+  'style.front': 'На передний план',
+  'style.back': 'На задний план',
   'style.group': 'Сгруппировать',
   'style.ungroup': 'Разгруппировать',
-  'style.lock': '🔒 Закрепить',
-  'style.unlock': '🔓 Открепить',
+  'style.lock': '🔒 Заблокировать',
+  'style.unlock': '🔓 Снять блокировку',
   'style.delete': 'Удалить',
 
   'laser.label': 'лазер · {name}',
@@ -225,4 +227,5 @@ export const ru: Catalog = {
   'image.freeing': 'Место, занятое удалёнными объектами, ещё освобождается. Повторите попытку через несколько секунд.',
   'artifact.loading': 'Загрузка артефакта…',
   'artifact.failed': 'Не удалось загрузить артефакт.',
+  'unit.mb': '{n} МБ',
 };

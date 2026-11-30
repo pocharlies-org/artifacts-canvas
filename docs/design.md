@@ -301,20 +301,24 @@ applies:
 5. English.
 
 The **selector** is in the top bar (a `🌐 EN` pill over a native `<select>`, the languages by their own names; on a
-phone, the code alone). A choice switches the page at once, without a reload: texts built once follow through
-`msg()` (`ui/dom.ts`), texts an update function computes redraw on the editor's `lang` event, and the board redraws its
-labels. The choice is saved and the user's other tabs follow it (the `storage` event). A `?lang=` already in the URL is
-rewritten to the new language, so a reload keeps it; none is added, and the share link never carries one (links the
-canvas opens keep only a `?lang=` the URL already had, `artifact/links.ts`). Every storage access is guarded: in the
-gate's sandbox, without `allow-same-origin`, reading `localStorage` throws, and the choice then lasts the page.
+phone, the code alone), and in the quiet bar while the canvas is hidden, so a first visit (which opens hidden) can
+switch too (`data-testid="lang-select-bar"`; both are in the DOM, one shown). A choice switches the page at once,
+without a reload: texts built once follow through `msg()` (`ui/dom.ts`), texts an update function computes redraw on
+the editor's `lang` event, and the board redraws its labels. The choice is saved and the user's other tabs follow it
+(the `storage` event), except a tab whose URL has a valid `?lang=`: it keeps its language and its URL. A `?lang=`
+already in the URL is rewritten to the new language, so a reload keeps it; none is added, and the share link never
+carries one (links the canvas opens keep only a `?lang=` the URL already had, `artifact/links.ts`). Every storage
+access is guarded: in the gate's sandbox, without `allow-same-origin`, reading `localStorage` throws, and the choice
+then lasts the page.
 
 The access-required page of the server (protocol §1) follows `?lang=`, then `Accept-Language`, else English.
 
 - **Catalogs**: `client/src/i18n/en.ts` is the source of the keys; `es.ts` and `ru.ts` are typed `Catalog`, so a
   missing or extra key does not compile; `t()` falls back to English, then to the key. `client/tests/i18n.test.ts`
   checks that the three have the same keys, no empty value and the same placeholders per key, and scans `client/src`
-  for literal text in the places it reaches the user (`textContent`, `title`, `aria-label`, `placeholder`, HTML text,
-  toasts, `alert`/`confirm`, `document.title`, `h()` children).
+  for literal text in the places it reaches the user (`textContent`, `append`/`prepend`/`replaceChildren`, `title`,
+  `aria-label`, `data-tip`, `placeholder`, HTML text, toasts, `alert`/`confirm`, `document.title`, anywhere in an `h()`
+  child): any word there fails, also through a string variable (`const label = '…'`).
 - **The wire does not change**: the server still names an anonymous visitor `Anónimo NNNN` (stored in the ledger); the
   client shows it as "Anonymous NNNN" / "Anónimo NNNN" / "Аноним NNNN".
 - **Product words**: "canvas" stays in English and Spanish, as the feature's name ("Canvas" pill, "Mostrar canvas"),
