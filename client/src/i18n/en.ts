@@ -1,6 +1,9 @@
-import type { MessageKey } from './es';
-
-export const en: Record<MessageKey, string> = {
+/**
+ * English: the default UI language and the source of the message keys. Every other catalog is a
+ * `Catalog` (es.ts, ru.ts), so a key missing there, or one this file does not have, is a type error.
+ * Placeholders (`{name}`) are the same in every language (tests/i18n.test.ts checks both).
+ */
+export const en = {
   'app.live': 'Live',
   'app.connecting': 'Connecting…',
   'app.offline': 'Offline',
@@ -44,6 +47,11 @@ export const en: Record<MessageKey, string> = {
   'app.panels.left': 'People and history',
   'app.panels.right': 'Styles',
   'app.you': '(you)',
+  'app.lang': 'Language',
+  /** The browser tab's title: the artifact's title, then the product name. */
+  'app.docTitle': '{title} · canvas',
+  /** The title shown when the artifact has none (and no key either). */
+  'app.untitled': 'artifact',
 
   'people.title': 'Who drew',
   'people.now': 'Here now',
@@ -51,6 +59,9 @@ export const en: Record<MessageKey, string> = {
   'people.now.annotating': 'annotating',
   'people.now.viewing': 'viewing',
   'people.empty': 'No annotations yet.',
+  /** An anonymous visitor: the server names them "Anónimo NNNN" on the wire (model/people.ts localName). */
+  'people.anon': 'Anonymous {n}',
+  'people.anon.bare': 'Anonymous',
   'people.toggle': 'Show or hide their shapes (your view only)',
   'history.title': 'History',
   'history.empty': 'No changes yet.',
@@ -68,7 +79,7 @@ export const en: Record<MessageKey, string> = {
   'verb.order': '{who} reordered {what}',
   'verb.group': '{who} grouped {what}',
   'verb.lock': '{who} locked {what}',
-  'what.owned': "{owner}'s {what}",
+  'what.owned': '{what} by {owner}',
 
   'shape.draw': 'Stroke',
   'shape.highlight': 'Highlight',
@@ -82,7 +93,7 @@ export const en: Record<MessageKey, string> = {
   'a.highlight': 'a highlight',
   'a.line': 'a line',
   'a.arrow': 'an arrow',
-  'a.text': 'a text',
+  'a.text': 'a text box',
   'a.note': 'a note',
   'a.frame': 'a frame',
   'a.image': 'an image',
@@ -96,7 +107,7 @@ export const en: Record<MessageKey, string> = {
   'geo.hexagon': 'Hexagon',
   'geo.octagon': 'Octagon',
   'geo.star': 'Star',
-  'geo.rhombus': 'Rhombus',
+  'geo.rhombus': 'Parallelogram',
   'geo.trapezoid': 'Trapezoid',
   'geo.cloud': 'Cloud',
   'geo.heart': 'Heart',
@@ -199,4 +210,8 @@ export const en: Record<MessageKey, string> = {
   'image.freeing': 'The space of what you just deleted is being freed. Try again in a few seconds.',
   'artifact.loading': 'Loading artifact…',
   'artifact.failed': 'The artifact could not be loaded.',
-};
+} as const;
+
+export type MessageKey = keyof typeof en;
+/** A complete catalog: every key of `en`, nothing else. */
+export type Catalog = Record<MessageKey, string>;

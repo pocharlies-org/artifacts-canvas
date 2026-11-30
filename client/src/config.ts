@@ -1,11 +1,13 @@
-import { detectLang, type Lang } from './i18n';
+import { isLang, resolveLang, type Lang } from './i18n';
 
 /**
  * Runtime configuration of the wrapper page. Resolution order (later wins):
  *   1. defaults derived from the URL:  <prefix><artifact path>   e.g. /_canvas/runs/x/report.html
  *   2. inline JSON rendered by the server: <script type="application/json" id="artifacts-canvas-config">
- *   3. development query parameters (only when `dev` is true): ?artifact=…&as=…&lang=…
- * See docs/protocol.md for the routes.
+ *   3. development query parameters (only when `dev` is true): ?artifact=…&as=…
+ * See docs/protocol.md for the routes. The language is resolved apart (i18n resolveLang): `?lang=`,
+ * then the user's saved choice (`prefs.saved`), then the inline `lang` as the deployment's
+ * default, else the browser's languages (`prefs.languages`), else English.
  */
 export interface CanvasConfig {
   /** Artifact key (path inside the bucket). */
@@ -42,11 +44,19 @@ export interface CanvasConfig {
   nativeScroll: boolean;
 }
 
+/** What the browser says about the language (main.ts reads it; tests pass their own). */
+export interface LangPrefs {
+  /** The saved choice of the language selector (localStorage `canvas.lang`). */
+  saved?: string | null;
+  /** navigator.languages. */
+  languages?: readonly string[];
+}
+
 export const DEFAULT_PREFIX = '/_canvas/';
 /** Static assets, frame, websocket and vendor files live under this reserved segment. */
 export const RESERVED = '_/';
 
-export function resolveConfig(loc: Location, doc: Document, isDev: boolean): CanvasConfig {
+export function resolveConfig(loc: Location, doc: Document, isDev: boolean, prefs: LangPrefs = {}): CanvasConfig {
   const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/_canvas/_/';
   const prefix = base.endsWith(RESERVED) ? base.slice(0, -RESERVED.length) : DEFAULT_PREFIX;
   const q = new URLSearchParams(loc.search);
@@ -76,7 +86,7 @@ export function resolveConfig(loc: Location, doc: Document, isDev: boolean): Can
     shareUrl: `${loc.origin}${prefix}${encodePath(path)}`,
     pageWidth: 980,
     title: '',
-    lang: detectLang(q.get('lang')),
+    lang: 'en',
     dev,
     devUser: dev ? (q.get('as') ?? '') : '',
     maxImageBytes: 2 * 1024 * 1024,
@@ -84,6 +94,8 @@ export function resolveConfig(loc: Location, doc: Document, isDev: boolean): Can
     nativeScroll: q.get('scroll') === 'native',
     ...inline,
   };
+  // a deployment that sets `lang` inline pins the default in place of the browser's languages
+  cfg.lang = resolveLang(prefs.saved, isLang(inline.lang) ? [inline.lang] : prefs.languages, q.get('lang'));
   if (!inline.room) cfg.room = cfg.artifactPath;
   if (dev && q.get('room')) cfg.room = `${cfg.artifactPath}~${sanitizePath(q.get('room')!)}`;
   if (dev && q.get('pageWidth')) cfg.pageWidth = Math.max(320, Math.min(4000, Number(q.get('pageWidth')) || cfg.pageWidth));

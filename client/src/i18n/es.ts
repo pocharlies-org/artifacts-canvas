@@ -1,4 +1,7 @@
-export const es = {
+import type { Catalog } from './en';
+
+/** Spanish. "artifact" and "canvas" stay as the product's own words, as everywhere else in the Spanish UI. */
+export const es: Catalog = {
   'app.live': 'En directo',
   'app.connecting': 'Conectando…',
   'app.offline': 'Sin conexión',
@@ -42,6 +45,9 @@ export const es = {
   'app.panels.left': 'Personas e historial',
   'app.panels.right': 'Estilos',
   'app.you': '(tú)',
+  'app.lang': 'Idioma',
+  'app.docTitle': '{title} · canvas',
+  'app.untitled': 'artifact',
 
   'people.title': 'Quién ha dibujado',
   'people.now': 'Ahora aquí',
@@ -49,6 +55,8 @@ export const es = {
   'people.now.annotating': 'anotando',
   'people.now.viewing': 'viendo',
   'people.empty': 'Aún no hay anotaciones.',
+  'people.anon': 'Anónimo {n}',
+  'people.anon.bare': 'Anónimo',
   'people.toggle': 'Mostrar u ocultar sus formas (solo en tu vista)',
   'history.title': 'Historial',
   'history.empty': 'Sin cambios todavía.',
@@ -188,7 +196,7 @@ export const es = {
   'audience.viewing': '👁 {n} viendo',
   'audience.annotating': '{n} anotando',
   'audience.short': '👁 {n}',
-  'audience.title': 'Otras personas con el artefacto abierto: {v}; de ellas, con el canvas a la vista: {a}. Tú no cuentas, y varias pestañas de una persona cuentan una vez. Los demás te ven como «viendo» mientras tengas abierto el artefacto, aunque ocultes el canvas.',
+  'audience.title': 'Otras personas con el artifact abierto: {v}; de ellas, con el canvas a la vista: {a}. Tú no cuentas, y varias pestañas de una persona cuentan una vez. Los demás te ven como «viendo» mientras tengas abierto el artifact, aunque ocultes el canvas.',
   'canvas.original': 'Ver original',
   'frame.defaultName': 'Marco {n}',
   'text.truncated': 'El texto admite como máximo {max} caracteres; el resto no se ha pegado.',
@@ -197,6 +205,4 @@ export const es = {
   'image.freeing': 'Se está liberando el espacio de lo que acabas de borrar. Vuelve a intentarlo en unos segundos.',
   'artifact.loading': 'Cargando artifact…',
   'artifact.failed': 'No se pudo cargar el artifact.',
-} as const;
-
-export type MessageKey = keyof typeof es;
+};

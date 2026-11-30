@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import './ui/styles.css';
 import { resolveConfig } from './config';
-import { setLang } from './i18n';
+import { browserLanguages, readSavedLang, setLang } from './i18n';
 import { Connection, anonPseudonym } from './collab/connection';
 import { Editor } from './editor/editor';
 import { buildChrome } from './ui/chrome';
@@ -11,13 +11,14 @@ import { personColor } from './model/colors';
 import { loadHandFont } from './render/fonts';
 import type { Identity } from './model/types';
 
-const cfg = resolveConfig(location, document, import.meta.env.DEV);
+const storage = safeStorage();
+const cfg = resolveConfig(location, document, import.meta.env.DEV, { saved: readSavedLang(storage), languages: browserLanguages() });
 setLang(cfg.lang);
 
 // the room's two documents: content (this tab writes it) and ledger (server-stamped, read-only)
 const ydoc = new Y.Doc();
 const ledger = new Y.Doc();
-const anon = anonPseudonym(safeStorage());
+const anon = anonPseudonym(storage);
 const params: Record<string, string> = { anon };
 if (cfg.dev && cfg.devUser) params.devUser = cfg.devUser;
 
@@ -32,7 +33,7 @@ const conn = new Connection(ydoc, { wsUrl: cfg.wsUrl, room: cfg.room, params, de
 const app = document.getElementById('app')!;
 const editor = new Editor(cfg, app, ydoc, conn, ledger);
 // shown or hidden: ?present=1 / ?canvas=1|0, else the user's last choice, else hidden (ui/canvas-pref.ts)
-const visibility = buildVisibility(editor, app, safeStorage(), new URLSearchParams(location.search));
+const visibility = buildVisibility(editor, app, storage, new URLSearchParams(location.search));
 buildChrome(editor, app, visibility);
 // ?present=1: straight into presentation mode once the page has loaded
 if (visibility.initial.present) presentFromUrl(editor);
