@@ -20,7 +20,7 @@ export const ru: Catalog = {
   'app.annotations.hide': 'Скрыть пометки',
   'app.follow': 'Следовать за {name}',
   'app.follow.none': 'Следовать за…',
-  'app.follow.stop': 'Не следовать',
+  'app.follow.stop': 'Перестать следовать',
   'app.following': 'Вы следуете за {name}',
   'app.present': '▶ Показ',
   'app.present.stop': '■ Завершить показ',
