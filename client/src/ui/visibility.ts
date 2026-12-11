@@ -10,8 +10,10 @@ import { decideVisibility, readLastUser, readPref, writeLastUser, writePref, typ
  * Canvas shown or hidden (ui/canvas-pref.ts decides which at load). Hidden, the artifact looks
  * like the original page; a small pill opens the canvas ("✏️ Canvas · 3": the annotations in the
  * room), says who else is viewing and annotating, links to the original (`?raw=1`, which the core
- * serves without the canvas) and has the language selector (ui/lang.ts). Shown, the full editor,
- * with "Hide canvas" in the top bar. The body carries `canvas-hidden` while hidden.
+ * serves without the canvas) and has the language selector (ui/lang.ts). Its ✦ (or K) turns on the
+ * hidden view's laser (Editor.setHiddenLaser), for this screen only; not on a device without hover.
+ * Shown, the full editor, with "Hide canvas" in the top bar. The body carries `canvas-hidden` while
+ * hidden, and `hidden-laser` while that laser is on.
  */
 export interface VisibilityControl {
   /** Show or hide; `remember`: the user's choice (the toggle), kept for their next visits. */
@@ -73,11 +75,13 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   const pill = h('button', { class: 'quiet-pill', 'data-testid': 'canvas-show', title: msg('canvas.show'), 'aria-label': msg('canvas.show') },
     '✏️ ', h('span', { class: 'quiet-name' }, msg('canvas.pill')), count);
   pill.addEventListener('click', () => set(true, true));
+  const laser = h('button', { class: 'quiet-laser', type: 'button', 'data-testid': 'canvas-laser', 'aria-pressed': 'false', title: msg('canvas.laser'), 'aria-label': msg('canvas.laser') }, '✦');
+  laser.addEventListener('click', () => ed.setHiddenLaser(!ed.hiddenLaser));
   const people = h('span', { class: 'quiet-people', 'data-testid': 'canvas-people', hidden: true });
   const href = originalUrl(ed);
   const original = href ? h('a', { class: 'quiet-link', 'data-testid': 'canvas-original', href, rel: 'noreferrer' }, msg('canvas.original')) : null;
   // the language too: a first visit opens hidden, and the top bar's selector is not on screen then
-  const bar = h('div', { class: 'quiet-bar', 'data-testid': 'canvas-quiet', role: 'toolbar' }, pill, people, original, langSelect({ bar: true }));
+  const bar = h('div', { class: 'quiet-bar', 'data-testid': 'canvas-quiet', role: 'toolbar' }, pill, laser, people, original, langSelect({ bar: true }));
   root.append(bar);
 
   const syncCount = () => {
@@ -86,6 +90,10 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   };
   const syncPeople = () => showAudience(people, ed.audience());
   const syncBody = () => document.body.classList.toggle('canvas-hidden', ed.hidden);
+  const syncLaser = () => {
+    laser.setAttribute('aria-pressed', String(ed.hiddenLaser));
+    document.body.classList.toggle('hidden-laser', ed.hiddenLaser);
+  };
 
   ed.on('doc', syncCount);
   ed.on('history', syncCount);
@@ -93,6 +101,7 @@ export function buildVisibility(ed: Editor, root: HTMLElement, storage: Storage 
   ed.on('identity', syncPeople);
   ed.on('lang', syncPeople);
   ed.on('canvas', syncBody);
+  ed.on('hiddenLaser', syncLaser);
   // the user is known: their own stored choice applies (unless this visit already decided)
   let knownUser: string | null = null;
   const onIdentity = () => {

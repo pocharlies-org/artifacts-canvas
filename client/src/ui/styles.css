@@ -182,10 +182,17 @@ body.canvas-hidden .topleft, body.canvas-hidden .topright, body.canvas-hidden .s
 body.canvas-hidden .banner, body.canvas-hidden .present-ui { display: none !important; }
 body.canvas-hidden svg.shapes, body.canvas-hidden svg.overlay, body.canvas-hidden .cursors, body.canvas-hidden .hovercard,
 body.canvas-hidden .laser-pointer, body.canvas-hidden .text-editor { display: none !important; }
+/* the hidden view's laser (Editor.hiddenLaser): its trail over the page, under the quiet bar; never takes the pointer */
+body.canvas-hidden.hidden-laser svg.overlay.laser { display: block !important; z-index: 39; pointer-events: none; }
 body.canvas-hidden .page { border-radius: 0; box-shadow: none; }
 .quiet-bar { display: none; }
 body.canvas-hidden .quiet-bar { display: flex; position: fixed; right: 12px; bottom: 12px; z-index: 40; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 2px 12px rgba(0,0,0,.18); font-size: 12.5px; }
 .quiet-pill { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--blue); color: #fff; font-weight: 600; cursor: pointer; white-space: nowrap; }
+/* ✦: the hidden view's laser, for sharing the screen; a device without hover (a phone) has no pointer to show */
+.quiet-laser { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #374151; font-size: 15px; line-height: 1; cursor: pointer; }
+.quiet-laser:hover { background: rgba(0,0,0,.06); }
+.quiet-laser[aria-pressed="true"] { background: #ff2d55; color: #fff; }
+@media (hover: none) { .quiet-laser { display: none; } }
 .quiet-people { display: inline-flex; align-items: center; gap: 5px; color: #374151; white-space: nowrap; }
 .quiet-people[hidden] { display: none; }
 /* who else is here, in the top bar: the same text as the hidden canvas's pill */
@@ -229,7 +236,9 @@ body.theme-dark .banner { background: #374151; border: 1px solid #4b5563; }
 body.theme-dark .toast { background: #f3f4f6; color: #111827; }
 body.theme-dark .present-badge, body.theme-dark .present-controls { border: 1px solid rgba(255,255,255,.18); }
 body.theme-dark.canvas-hidden .quiet-bar { background: rgba(31,41,55,.94); box-shadow: 0 2px 12px rgba(0,0,0,.6); border: 1px solid #4b5563; }
-body.theme-dark .quiet-people, body.theme-dark .quiet-link { color: #e5e7eb; }
+body.theme-dark .quiet-people, body.theme-dark .quiet-link, body.theme-dark .quiet-laser { color: #e5e7eb; }
+body.theme-dark .quiet-laser:hover { background: rgba(255,255,255,.12); }
+body.theme-dark .quiet-laser[aria-pressed="true"] { background: #ff2d55; color: #fff; }
 body.theme-dark .prow.annotating .tag { color: #4ade80; }
 
 /* ---------- desktop: the page edge to edge, the side panels at their edge, translucent ---------- */

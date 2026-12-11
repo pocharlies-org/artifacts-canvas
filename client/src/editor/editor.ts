@@ -12,7 +12,7 @@ import {
   targetPeer, type FollowPeer, type FollowState,
 } from '../collab/follow';
 import type { Notice } from '../collab/protocol';
-import { ArtifactFrame, type FrameReading, type FrameWheel } from '../artifact/frame';
+import { ArtifactFrame, type FramePointer, type FrameReading, type FrameWheel } from '../artifact/frame';
 import { nextSlide, screenStep, stepOf } from './slides';
 import { canvasUrl, classifyLink, downloadUrl, linkContext, type LinkContext } from '../artifact/links';
 import { DEFAULT_BOARD, isDark, opaque, toCss, type Rgba } from '../ui/theme';
@@ -30,7 +30,7 @@ import { formatMB, getLang, onLangChange, t } from '../i18n';
 import { own } from '../model/colors';
 
 /** 'lang': the UI language changed (i18n setLang); every text an update function computes is written again. */
-export type Topic = 'camera' | 'selection' | 'tool' | 'style' | 'presence' | 'doc' | 'status' | 'identity' | 'visibility' | 'follow' | 'present' | 'canvas' | 'theme' | 'history' | 'notice' | 'lang';
+export type Topic = 'camera' | 'selection' | 'tool' | 'style' | 'presence' | 'doc' | 'status' | 'identity' | 'visibility' | 'follow' | 'present' | 'canvas' | 'theme' | 'history' | 'notice' | 'lang' | 'hiddenLaser';
 
 export interface EditorDom {
   stage: HTMLElement;
@@ -119,6 +119,14 @@ export class Editor {
    * pointer goes to the others. The connection stays, so the annotation count stays live.
    */
   hidden = false;
+  /**
+   * The laser of the hidden view (✦ in the quiet bar, or K): a red-dot cursor in the page and a
+   * fading trail over it, for this screen only (sharing the screen in a call). Nothing of it goes
+   * to the others. Only while the canvas is hidden: showing the canvas turns it off.
+   */
+  hiddenLaser = false;
+  /** The hidden view's laser is pressed (the reporter's last `pointer` said down). */
+  private hiddenLaserDown = false;
   private cameraBeforeHiding: Camera | null = null;
   /** The artifact's background, as the board shows it (opaque), and whether it is dark. */
   board: Rgba = DEFAULT_BOARD;
@@ -212,7 +220,12 @@ export class Editor {
         if (this.tool === 'interact' && this.frame.hovered) this.wheelFromFrame(w);
       },
       escape: () => {
-        if (this.tool === 'interact' && !this.hidden && this.focusInFrame()) this.escape();
+        // hidden: Esc in the page turns the hidden view's laser off (the page keeps its own Esc too)
+        if (this.hidden) {
+          if (this.hiddenLaser && this.focusInFrame()) this.setHiddenLaser(false);
+          return;
+        }
+        if (this.tool === 'interact' && this.focusInFrame()) this.escape();
       },
       // a step key the page left (it has no navigation of its own for it): as the same key on the canvas
       step: (dir, key) => {
@@ -223,6 +236,17 @@ export class Editor {
       background: (c) => this.applyBackground(c),
       reading: (r) => this.onReading(r),
       reload: () => this.onFrameReload(),
+      // The hidden view's laser. The page's own scripts can post these too: a point is taken only
+      // while the laser is on and the pointer is over the frame, K only with the focus in the frame.
+      // A release only ends a press (it draws nothing): taken whatever the hover, since the pointer
+      // leaves the frame before the page says so.
+      laserPointer: (p) => {
+        if (!p.down) this.endHiddenLaserPress();
+        else if (this.hidden && this.hiddenLaser && this.frame.hovered) this.onHiddenLaserPointer(p);
+      },
+      laserKey: () => {
+        if (this.hidden && this.focusInFrame()) this.setHiddenLaser(!this.hiddenLaser);
+      },
     });
     const prefix = (() => {
       const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/_canvas/_/';
@@ -578,6 +602,8 @@ export class Editor {
       this.frame.setInteractive(true);
       this.layoutHidden();
     } else {
+      // the hidden view's laser is that view's only
+      this.setHiddenLaser(false);
       this.hidden = false;
       // the frame goes back to the canvas layout's height (the hidden page reported its own)
       this.frame.setNative(false);
@@ -607,6 +633,45 @@ export class Editor {
     this.frame.setNative(true, this.viewW, this.viewH);
     this.camera = { tx: 0, ty: 0, z: 1 };
     this.world.style.transform = 'translate(0px, 0px) scale(1)';
+  }
+
+  /**
+   * The hidden view's laser on or off (the quiet bar's ✦, K, Esc). Only while the canvas is hidden;
+   * off, its trail goes at once. It never reaches the awareness (addLaserPoint, ensureLaserAnimation).
+   */
+  setHiddenLaser(on: boolean) {
+    const next = on && this.hidden;
+    if (next === this.hiddenLaser) return;
+    this.hiddenLaser = next;
+    this.frame.setLaser(next);
+    if (!next) {
+      this.endHiddenLaserPress();
+      this.laser = [];
+      this.overlay.updateLaser();
+    }
+    this.emit('hiddenLaser');
+  }
+
+  /**
+   * The reporter says the hidden view's laser is pressed at `p` (frame client px): a trail point,
+   * held while the pointer stays still. The frame's px are the stage's, shifted by where the frame
+   * sits; the camera is the identity while hidden, so they are world px too.
+   */
+  private onHiddenLaserPointer(p: FramePointer) {
+    const fr = this.frame.el.getBoundingClientRect();
+    const sr = this.stage.getBoundingClientRect();
+    this.addLaserPoint({ x: fr.left - sr.left + p.x, y: fr.top - sr.top + p.y });
+    if (!this.hiddenLaserDown) {
+      this.hiddenLaserDown = true;
+      this.holdLaser(true);
+    }
+  }
+
+  /** The hidden view's laser is released (or its page went): the trail fades from here. */
+  private endHiddenLaserPress() {
+    if (!this.hiddenLaserDown) return;
+    this.hiddenLaserDown = false;
+    this.holdLaser(false);
   }
 
   /** Annotations in the room (the hidden canvas's badge). */
@@ -1041,6 +1106,8 @@ export class Editor {
    * it. The period ends here and a new one starts at the line on the screen.
    */
   private onFrameReload() {
+    // a press of the hidden view's laser ends with the document it was made in
+    this.endHiddenLaserPress();
     if (this.hidden || !this.frame.scroller) return;
     const cam = this.camera;
     this.leaveScroller();
@@ -1336,12 +1403,12 @@ export class Editor {
     this.setTool('geo');
   }
 
-  /** Laser points: add and publish. */
+  /** Laser points: add and publish (the hidden view's laser is this screen's only: never published). */
   addLaserPoint(p: Pt) {
     const now = Date.now();
     this.laser.push([round(p.x), round(p.y), now]);
     this.laser = this.laser.filter((q) => now - q[2] < LASER_TTL);
-    this.publishPresence({ laser: { pts: this.laser.slice(-60), now } });
+    if (!this.hidden) this.publishPresence({ laser: { pts: this.laser.slice(-60), now } });
     this.ensureLaserAnimation();
   }
 
@@ -1375,7 +1442,8 @@ export class Editor {
       if (active) this.laserAnim = requestAnimationFrame(tick);
       else if (this.laser.length) {
         this.laser = [];
-        this.publishPresence({ laser: null });
+        // the hidden view's trail was never published
+        if (!this.hidden) this.publishPresence({ laser: null });
       }
     };
     this.laserAnim = requestAnimationFrame(tick);
@@ -1683,7 +1751,8 @@ export class Editor {
       this.pointerWorld = info.world;
       // a finger only moves while it touches; a pen also hovers
       if (this.tool === 'laser' && (e.pointerType === 'pen' || (e.pointerType === 'touch' && this.activePointers.has(e.pointerId)))) this.setLaserPointer(info.screen);
-      if (this.annotationsVisible || this.tool === 'laser') this.publishPresence({ cursor: { x: round(info.world.x), y: round(info.world.y) } });
+      // hidden: no cursor goes out (the page is the plain artifact; the hidden view's laser is local)
+      if (!this.hidden && (this.annotationsVisible || this.tool === 'laser')) this.publishPresence({ cursor: { x: round(info.world.x), y: round(info.world.y) } });
       if (this.pinch && this.activePointers.size >= 2) {
         const [a, b] = [...this.activePointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1728,7 +1797,7 @@ export class Editor {
       this.activeTool.cancel?.();
     });
     st.addEventListener('pointerleave', () => {
-      this.publishPresence({ cursor: null });
+      if (!this.hidden) this.publishPresence({ cursor: null });
       this.hideHover();
       this.setLaserPointer(null);
     });
@@ -1828,8 +1897,19 @@ export class Editor {
   }
 
   private onKeyDown(e: KeyboardEvent) {
-    // a hidden canvas takes no shortcut: the page is the plain artifact
-    if (isTyping(e.target) || this.hidden) return;
+    if (isTyping(e.target)) return;
+    // a hidden canvas takes no shortcut but the laser's: the page is the plain artifact
+    if (this.hidden) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.key === 'k' || e.key === 'K') {
+        this.setHiddenLaser(!this.hiddenLaser);
+        e.preventDefault();
+      } else if (e.key === 'Escape' && this.hiddenLaser) {
+        this.setHiddenLaser(false);
+        e.preventDefault();
+      }
+      return;
+    }
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     // presenting: → ↓ Page Down Space and ← ↑ Page Up ⇧Space step the page, whatever the tool or

@@ -210,6 +210,7 @@ export const es: Catalog = {
   'audience.short': '👁 {n}',
   'audience.title': 'Otras personas con el artifact abierto: {v}; de ellas, con el canvas a la vista: {a}. Tú no cuentas, y varias pestañas de una persona cuentan una vez. Los demás te ven como «viendo» mientras tengas abierto el artifact, aunque ocultes el canvas.',
   'canvas.original': 'Ver original',
+  'canvas.laser': 'Puntero láser (K): solo lo ves tú, para compartir pantalla',
   'frame.defaultName': 'Marco {n}',
   'text.truncated': 'El texto admite como máximo {max} caracteres; el resto no se ha pegado.',
   'image.tooLarge': 'La imagen es demasiado grande (máx. {max}).',

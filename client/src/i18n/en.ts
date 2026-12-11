@@ -215,6 +215,7 @@ export const en = {
   'audience.short': '👁 {n}',
   'audience.title': 'Other people with the artifact open: {v}; of them, with the canvas shown: {a}. You are not counted, and several tabs of one person count once. Others see you as viewing while this artifact is open, even with the canvas hidden.',
   'canvas.original': 'View original',
+  'canvas.laser': 'Laser pointer (K): only you see it, for sharing your screen',
   'frame.defaultName': 'Frame {n}',
   'text.truncated': 'Text is limited to {max} characters; the rest was not pasted.',
   'image.tooLarge': 'The image is too large (max {max}).',

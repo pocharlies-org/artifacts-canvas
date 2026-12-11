@@ -196,25 +196,29 @@ export class Overlay {
     }
   }
 
-  /** Draw every laser trail; returns true while some trail is still visible. */
+  /**
+   * Draw every laser trail; returns true while some trail is still visible. With the canvas hidden
+   * only this tab's own trail (the hidden view's laser), without a name tag: nobody else sees it,
+   * and the others' trails are in the canvas layout, not over the page as it is shown.
+   */
   updateLaser(): boolean {
     const ed = this.ed;
     const g = this.laserSvg.querySelector('.trails')!;
     let out = '';
     let active = false;
     const nowLocal = performance.now();
-    const trails: { pts: LaserPoint[]; age: (t: number) => number; name: string; anonymous: boolean; presenting: boolean }[] = [];
-    if (ed.laser.length && ed.me) {
+    const trails: { pts: LaserPoint[]; age: (t: number) => number; name: string; anonymous: boolean; presenting: boolean; tag: boolean }[] = [];
+    if (ed.laser.length && (ed.me || ed.hidden)) {
       const now = Date.now();
-      trails.push({ pts: ed.laser, age: (tt) => now - tt, name: ed.me.name, anonymous: ed.me.anonymous, presenting: ed.presenting });
+      trails.push({ pts: ed.laser, age: (tt) => now - tt, name: ed.me?.name ?? '', anonymous: !!ed.me?.anonymous, presenting: ed.presenting, tag: !ed.hidden });
     }
-    if (ed.conn) {
+    if (ed.conn && !ed.hidden) {
       for (const p of peers(ed.conn.awareness)) {
         const l = p.state.laser;
         if (!l || !l.pts.length || !p.state.user) continue;
         const seen = ed.laserSeen.get(p.clientId);
         const offset = seen ? nowLocal - seen.at : 0;
-        trails.push({ pts: l.pts, age: (tt) => l.now - tt + offset, name: p.state.user.name, anonymous: p.state.user.anonymous, presenting: !!p.state.presenting });
+        trails.push({ pts: l.pts, age: (tt) => l.now - tt + offset, name: p.state.user.name, anonymous: p.state.user.anonymous, presenting: !!p.state.presenting, tag: true });
       }
     }
     for (const tr of trails) {
@@ -232,6 +236,7 @@ export class Overlay {
       const lp = ed.toScreen({ x: last[0], y: last[1] });
       const alpha = Math.max(0, 1 - tr.age(last[2]) / 1000);
       out += `<circle data-testid="laser-dot" cx="${lp.x}" cy="${lp.y}" r="6" fill="${LASER_COLOR}" opacity="${alpha.toFixed(3)}"/>`;
+      if (!tr.tag) continue;
       const label = t(tr.presenting ? 'laser.presenting' : 'laser.label', { name: shortName(tr.name, tr.anonymous) });
       const lw = label.length * 6.2 + 12;
       // the tag goes to the left of the dot when it would run off the right edge (phones)
