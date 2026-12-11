@@ -27,6 +27,10 @@ import { stepOf } from '../editor/slides';
  * decides what it opens, artifact/links.ts), a same-document anchor into an `anchor` position,
  * a wheel that nothing inside the page scrolls into a `wheel` message (the camera pans), and
  * Escape or a step key the page left into a `key` message.
+ * The hidden view's laser (docs/protocol.md §3 "Laser in the hidden view"): with the canvas hidden
+ * and the laser on (`setLaser`), the reporter shows a red-dot cursor in the page and posts where the
+ * pointer is pressed (`pointer`), and K (`key`), so the wrapper draws a trail over the page for this
+ * screen only.
  * The select tool asks the reporter which element is under a point (`probe`) and to follow the
  * link there (`click`); a presentation asks where the page's slides are (`slides`), and a camera
  * move says so (`motion`: the page's animation frames wait until the camera stands still). Every message
@@ -80,6 +84,20 @@ export interface FrameEvents {
    * over and knows no native scroll period. Called before the mode goes out to it.
    */
   reload?: () => void;
+  /**
+   * The hidden view's laser (only while `setLaser(true)` and native): the pointer pressed (`down`)
+   * or released at (x, y), the frame's client px, clamped to the frame.
+   */
+  laserPointer?: (p: FramePointer) => void;
+  /** K pressed inside the artifact outside a field and left by the page (native mode only). */
+  laserKey?: () => void;
+}
+
+/** Where the hidden view's laser is pressed or released: the frame's client px (the page's viewport). */
+export interface FramePointer {
+  x: number;
+  y: number;
+  down: boolean;
 }
 
 /**
@@ -156,6 +174,14 @@ export class ArtifactFrame {
   private scrollEpoch = 0;
   /** Where the document goes when a scroller period starts (sent with the mode). */
   private entryY = 0;
+  /**
+   * The hidden view's laser is on (Editor.hiddenLaser). The reporter acts on it only in native mode;
+   * every new reporter (a reload) is told again, with the mode.
+   */
+  laser = false;
+  /** Native mode: the frame's size (the view's), which a laser `pointer` is clamped to. */
+  private nativeW = 0;
+  private nativeH = 0;
 
   constructor(parent: HTMLElement, src: string, width: number, initialHeight: number, private vendorUrl: string, private ev: FrameEvents = {}) {
     this.width = width;
@@ -176,7 +202,7 @@ export class ArtifactFrame {
       const again = this.loaded;
       this.loaded = true;
       if (again) this.ev.reload?.();
-      this.sendMode();
+      this.tellReporter();
       this.reporterTold = true;
     });
     f.addEventListener('pointerenter', () => {
@@ -199,7 +225,7 @@ export class ArtifactFrame {
     // the reporter starts in canvas mode: tell it the mode as soon as it speaks (before its load event)
     if (!this.reporterTold) {
       this.reporterTold = true;
-      this.sendMode();
+      this.tellReporter();
     }
     switch (d.type) {
       case 'bg': {
@@ -230,8 +256,20 @@ export class ArtifactFrame {
           this.ev.escape?.();
           return;
         }
+        // K: the hidden view's laser (the reporter passes it on in native mode only)
+        if (d.key === 'k') {
+          if (this.native) this.ev.laserKey?.();
+          return;
+        }
         const dir = typeof d.key === 'string' ? stepOf(d.key, d.shift === true) : 0;
         if (dir) this.ev.step?.(dir, d.key as string);
+        return;
+      }
+      case 'pointer': {
+        // the hidden view's laser: only while it is on and the page is shown as itself
+        if (!this.laser || !this.native) return;
+        if (!finite(d.x) || !finite(d.y) || typeof d.down !== 'boolean') return;
+        this.ev.laserPointer?.({ x: Math.max(0, Math.min(this.nativeW, d.x)), y: Math.max(0, Math.min(this.nativeH, d.y)), down: d.down });
         return;
       }
       case 'slides': {
@@ -437,6 +475,8 @@ export class ArtifactFrame {
     // the frame scrolls only in native mode (the canvas pans it otherwise)
     this.el.setAttribute('scrolling', on ? 'auto' : 'no');
     if (on) {
+      this.nativeW = w;
+      this.nativeH = h;
       this.el.style.width = `${w}px`;
       this.el.style.height = `${h}px`;
     } else {
@@ -453,6 +493,27 @@ export class ArtifactFrame {
     const win = this.el.contentWindow;
     if (!win) return;
     win.postMessage({ source: 'artifacts-canvas', type: 'mode', native: this.native, scroller: this.scroller, epoch: this.scrollEpoch, y: this.entryY }, '*');
+  }
+
+  /** A new reporter (the frame's first message, every load): the mode, then the laser. */
+  private tellReporter() {
+    this.sendMode();
+    this.sendLaser();
+  }
+
+  private sendLaser() {
+    this.el.contentWindow?.postMessage({ source: 'artifacts-canvas', type: 'laser', on: this.laser }, '*');
+  }
+
+  /**
+   * The hidden view's laser on or off. The reporter shows a red-dot cursor in the page and says
+   * where the pointer is pressed (`pointer`) while it is on and the page is shown as itself
+   * (native mode); a reload keeps it (tellReporter).
+   */
+  setLaser(on: boolean) {
+    if (on === this.laser) return;
+    this.laser = on;
+    this.sendLaser();
   }
 
   /** With the interact tool the frame takes the pointer (links, buttons, inner scrolling). */

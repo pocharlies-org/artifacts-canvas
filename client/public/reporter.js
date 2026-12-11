@@ -18,6 +18,10 @@
  *     canvas board can follow it (a theme toggle included),
  *   - in "native" mode (the canvas hidden: the page is shown as itself) lets the page scroll on
  *     its own, as the plain artifact does,
+ *   - in native mode with the hidden view's laser on (the parent's `laser` message): shows a
+ *     red-dot cursor and no text selection in the page, says where a mouse or a pen is pressed
+ *     (`pointer`) and passes K on (`key`), so the parent draws the laser's trail over the page; it
+ *     never cancels a pointer or a wheel event (scrolling and clicks stay the page's own),
  *   - in canvas mode, resolves the page's `vh`-family lengths, and the screen height its scripts
  *     read (`innerHeight`), against a fixed reference screen (the frame's width, 16:9) instead of
  *     the page's own height, and lets an IntersectionObserver report the whole page as in view
@@ -726,6 +730,7 @@
     var was = native;
     native = !!on;
     syncWheel();
+    syncLaser();
     if (native) {
       holdUntil = 0; // the page scrolls itself: its frames and animations run at once
       release();
@@ -1143,6 +1148,107 @@
   }
   syncWheel();
 
+  // ---- the hidden view's laser (docs/protocol.md §3 "Laser in the hidden view") ----
+  // With the canvas hidden the page is shown as itself, and the parent can turn on a laser for the
+  // user's own screen (screen sharing). While it is on (and only in native mode) every element of
+  // the page shows the canvas laser's red-dot cursor (the same image as the wrapper's: styles.css,
+  // a unit test keeps them equal; `crosshair` where the page's own CSP blocks data: images), text
+  // cannot be selected nor dragged (a press and a move point, they do not select), and the reporter
+  // says where a mouse or a pen is pressed and moved (at most once per animation frame) and when it
+  // is released, the window loses the focus or the pointer leaves the page. Touch does nothing (the
+  // page scrolls under a finger as always), and no pointer or wheel event is ever cancelled: the
+  // page scrolls, and its links and buttons work, as without the laser.
+  var LASER_CURSOR_URL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ff2d55' fill-opacity='0.28'/%3E%3Ccircle cx='12' cy='12' r='5' fill='%23ff2d55' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E";
+  var laserStyle = document.createElement('style');
+  laserStyle.textContent =
+    'html, html * { cursor: url("' + LASER_CURSOR_URL + '") 12 12, crosshair !important;' +
+    ' user-select: none !important; -webkit-user-select: none !important; -webkit-user-drag: none !important; }' +
+    // a field still takes its text (WebKit cannot type into a field that has user-select: none)
+    ' input, textarea, [contenteditable], [contenteditable] * { user-select: text !important; -webkit-user-select: text !important; }';
+  var laserOn = false; // the parent's `laser` message
+  var laserLive = false; // in effect: on, and native mode
+  var laserDown = false;
+  var laserX = 0;
+  var laserY = 0;
+  var laserMoved = false; // a move waits for the next animation frame
+  var laserFrame = 0;
+
+  function laserPost(down) {
+    post({ type: 'pointer', x: laserX, y: laserY, down: down });
+  }
+
+  function laserFlush() {
+    laserFrame = 0;
+    if (!laserMoved) return;
+    laserMoved = false;
+    if (laserDown) laserPost(true);
+  }
+
+  /** A mouse or a pen (a touch scrolls the page): the primary one, a mouse's main button. */
+  function laserPointer(e) {
+    return e.pointerType !== 'touch' && e.isPrimary !== false;
+  }
+
+  function onLaserDown(e) {
+    if (!laserPointer(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    laserDown = true;
+    laserMoved = false;
+    laserX = e.clientX;
+    laserY = e.clientY;
+    laserPost(true);
+  }
+
+  function onLaserMove(e) {
+    if (!laserDown || !laserPointer(e)) return;
+    laserX = e.clientX;
+    laserY = e.clientY;
+    laserMoved = true;
+    if (laserFrame) return;
+    laserFrame = typeof realRaf === 'function' ? realRaf.call(window, laserFlush) : setTimeout(laserFlush, 16);
+  }
+
+  /** Released (or the pointer is gone): the last move, then up. */
+  function laserUp() {
+    if (!laserDown) return;
+    if (laserMoved) laserPost(true);
+    laserMoved = false;
+    laserDown = false;
+    laserPost(false);
+  }
+
+  function onLaserEnd(e) {
+    if (laserPointer(e)) laserUp();
+  }
+
+  function onLaserOut(e) {
+    if (!e.relatedTarget) laserUp(); // out of the page (into the wrapper, or out of the window)
+  }
+
+  function onLaserDrag(e) {
+    e.preventDefault(); // a press and a move point: they drag no link, image or text
+  }
+
+  var LASER_EVENTS = [['pointerdown', onLaserDown], ['pointermove', onLaserMove], ['pointerup', onLaserEnd], ['pointercancel', onLaserEnd], ['pointerout', onLaserOut], ['dragstart', onLaserDrag]];
+
+  function syncLaser() {
+    var live = laserOn && native;
+    if (live === laserLive) return;
+    laserLive = live;
+    for (var i = 0; i < LASER_EVENTS.length; i++) {
+      // capture: the page's own handlers cannot hide a press from it; passive but for dragstart
+      if (live) window.addEventListener(LASER_EVENTS[i][0], LASER_EVENTS[i][1], { capture: true, passive: LASER_EVENTS[i][0] !== 'dragstart' });
+      else window.removeEventListener(LASER_EVENTS[i][0], LASER_EVENTS[i][1], true);
+    }
+    if (live) {
+      window.addEventListener('blur', laserUp);
+      (document.head || document.documentElement).appendChild(laserStyle);
+    } else {
+      window.removeEventListener('blur', laserUp);
+      laserUp();
+      if (laserStyle.parentNode) laserStyle.parentNode.removeChild(laserStyle);
+    }
+  }
+
   // ---- slides (docs/protocol.md §3 "Presenting a deck") ----
   // A presentation steps the page with the arrow keys, Page Up/Down and Space, whatever the tool:
   // the wrapper asks where the slides are and brings the next or the previous one to the top, as
@@ -1198,6 +1304,11 @@
       setTimeout(function () {
         if (!e.defaultPrevented) post({ type: 'key', key: e.key, shift: !!e.shiftKey });
       }, 0);
+    } else if (native && (e.key === 'k' || e.key === 'K') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !typingIn(e.target)) {
+      // K, the hidden view's laser (on or off), when the page leaves it, as above
+      setTimeout(function () {
+        if (!e.defaultPrevented) post({ type: 'key', key: 'k' });
+      }, 0);
     }
   });
 
@@ -1219,6 +1330,11 @@
       if (!isFinite(sy) || !isFinite(sq)) return;
       scrollSeq = sq;
       scrollTarget(Math.max(0, sy));
+      return;
+    }
+    if (d && d.source === 'artifacts-canvas' && d.type === 'laser') {
+      laserOn = d.on === true;
+      syncLaser();
       return;
     }
     if (d && d.source === 'artifacts-canvas' && d.type === 'motion') {
