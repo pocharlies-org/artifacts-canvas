@@ -93,7 +93,7 @@ arrowheads, opacity, bring to front / send to back, group / ungroup, lock / unlo
   highlighter that lights up the page instead of darkening it. The hidden view has its own **laser pointer** for
   sharing the screen in a call: ✦ in the quiet bar or K turns it on (K or Esc off; no ✦ on a device without hover),
   the page shows the red-dot cursor and a press draws the laser's fading trail over it, while the page still scrolls
-  and its links work. Showing the canvas, or presenting, turns it off. Decided (builder, 2026-12-11): it is **local
+  and its links work. Showing the canvas, or presenting, turns it off. Decided 2026-12-11: it is **local
   only**, since the others see the canvas layout, not this tab's page, so nothing of it is published, not even a
   cursor; **text selection is off** while it is on, so a press and a move point instead of selecting (links still
   work by click, fields still take text); and the trail has **no name tag**, which exists to tell the room whose
