@@ -299,8 +299,9 @@ reporter acts on it only in native mode. While it is on:
   and buttons work;
 - for a mouse (its main button) or a pen, the reporter posts `pointer` with the client point and `down: true` on the
   press and on every move while pressed (at most one per animation frame), and `down: false` on the release, a
-  `pointercancel`, the window's `blur` and the pointer leaving the page. Touch posts nothing, so a finger scrolls the
-  page as always. No pointer or wheel event is ever cancelled: the page scrolls itself (wheel, keys) as without it;
+  `pointercancel`, the window's `blur`, the pointer leaving the page and a move with no button held (a release that
+  the page's own script swallowed before the reporter heard it). Touch posts nothing, so a finger scrolls the page as
+  always. No pointer or wheel event is ever cancelled: the page scrolls itself (wheel, keys) as without it;
 - the wrapper turns each point into stage px (the frame's and the stage's boxes; the camera is the identity while
   hidden, so they are world px) and draws the canvas laser's trail over the page (same colour, glow and 1 s fade;
   held while the press stands still), under the quiet bar and never taking the pointer, with no name tag and none of
@@ -403,7 +404,7 @@ clamped):
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key:'Escape'}` Escape pressed in the artifact (canvas hidden: it turns the hidden view's laser off) |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key:'k'}` K pressed in the artifact outside a field, without ctrl, ⌘ or alt, and left by the page's own handlers (native mode only): the hidden view's laser on or off; see "Laser in the hidden view" |
 | wrapper → frame | `{source:'artifacts-canvas', type:'laser', on}` the hidden view's laser on or off; sent when it changes and after the `mode` to every new reporter (its first message, every load); the reporter acts on it in native mode only |
-| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'pointer', x, y, down}` the hidden view's laser (on, native mode): a mouse or a pen pressed or moved while pressed at (x, y), the frame's client px (`down: true`, moves at most once per animation frame), or released (`down: false`: up, cancel, blur, the pointer out of the page); the wrapper clamps it to the frame |
+| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'pointer', x, y, down}` the hidden view's laser (on, native mode): a mouse or a pen pressed or moved while pressed at (x, y), the frame's client px (`down: true`, moves at most once per animation frame), or released (`down: false`: up, cancel, blur, the pointer out of the page, a move with no button held); the wrapper clamps it to the frame |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key, shift}` a key that steps a presentation (→ ↓ Page Down Space ← ↑ Page Up), pressed in the artifact outside a field and left by the page's own handlers (canvas mode); see "Presenting a deck" (outside a presentation, with the interact tool, it scrolls: "Native scroll") |
 | wrapper → frame | `{source:'artifacts-canvas', type:'slides', id, hash}` where are the page's slides, and the target of `hash` (`''`: none)? Answered `{source:'artifacts-canvas-reporter', type:'slides', id, tops, target}`: the tops of the scroll-snap points in artifact px (at most 500; none in native mode), and `{x, y}` or `null`; the wrapper takes an answer only to an id it asked, and clamps every number to the page |
 | wrapper → frame | `{source:'artifacts-canvas', type:'probe', id, x, y}` is there a link at (x, y)? Answered `{source:'artifacts-canvas-reporter', type:'probe', id, link}` |

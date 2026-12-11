@@ -1155,9 +1155,9 @@
   // a unit test keeps them equal; `crosshair` where the page's own CSP blocks data: images), text
   // cannot be selected nor dragged (a press and a move point, they do not select), and the reporter
   // says where a mouse or a pen is pressed and moved (at most once per animation frame) and when it
-  // is released, the window loses the focus or the pointer leaves the page. Touch does nothing (the
-  // page scrolls under a finger as always), and no pointer or wheel event is ever cancelled: the
-  // page scrolls, and its links and buttons work, as without the laser.
+  // is released, moves with no button held, the window loses the focus or the pointer leaves the
+  // page. Touch does nothing (the page scrolls under a finger as always), and no pointer or wheel
+  // event is ever cancelled: the page scrolls, and its links and buttons work, as without the laser.
   var LASER_CURSOR_URL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ff2d55' fill-opacity='0.28'/%3E%3Ccircle cx='12' cy='12' r='5' fill='%23ff2d55' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E";
   var laserStyle = document.createElement('style');
   laserStyle.textContent =
@@ -1200,6 +1200,12 @@
 
   function onLaserMove(e) {
     if (!laserDown || !laserPointer(e)) return;
+    // a mouse or a pen that moves with no button held was released, and the release did not reach
+    // us (the page's own script swallowed its pointerup): this move ends the press, it points nowhere
+    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) {
+      laserUp();
+      return;
+    }
     laserX = e.clientX;
     laserY = e.clientY;
     laserMoved = true;
@@ -1235,7 +1241,9 @@
     if (live === laserLive) return;
     laserLive = live;
     for (var i = 0; i < LASER_EVENTS.length; i++) {
-      // capture: the page's own handlers cannot hide a press from it; passive but for dragstart
+      // capture on the window: a press reaches it before any handler of the page's elements (one the
+      // page's own window listener swallows draws nothing), and a release that such a listener
+      // swallows ends at the next move with no button held (onLaserMove); passive but for dragstart
       if (live) window.addEventListener(LASER_EVENTS[i][0], LASER_EVENTS[i][1], { capture: true, passive: LASER_EVENTS[i][0] !== 'dragstart' });
       else window.removeEventListener(LASER_EVENTS[i][0], LASER_EVENTS[i][1], true);
     }
