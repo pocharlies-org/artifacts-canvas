@@ -164,7 +164,7 @@ function makeEditor() {
     /** A message of the page's reporter (or of the page's own script: the wrapper cannot tell). */
     send: (data: Record<string, unknown>) => post(win, data),
     key: (key: string, extra: Record<string, unknown> = {}) => {
-      const e = { key, target: dom.document.body, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, preventDefault: vi.fn(), ...extra };
+      const e = { key, target: dom.document.body, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, repeat: false, preventDefault: vi.fn(), ...extra };
       dom.window.dispatch('keydown', e);
       return e;
     },
@@ -198,6 +198,9 @@ describe('Editor.hiddenLaser: the state', () => {
     expect(ed.hiddenLaser).toBe(true);
     expect(e.preventDefault).toHaveBeenCalled();
     key('K');
+    expect(ed.hiddenLaser).toBe(false);
+    // held down: the repeats change nothing
+    expect(key('k', { repeat: true }).preventDefault).toHaveBeenCalled();
     expect(ed.hiddenLaser).toBe(false);
     for (const mod of ['ctrlKey', 'metaKey', 'altKey', 'isComposing']) key('k', { [mod]: true });
     expect(ed.hiddenLaser).toBe(false);

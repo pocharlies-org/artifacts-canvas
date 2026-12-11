@@ -1902,7 +1902,8 @@ export class Editor {
     if (this.hidden) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (e.key === 'k' || e.key === 'K') {
-        this.setHiddenLaser(!this.hiddenLaser);
+        // held down, K repeats: it toggles once
+        if (!e.repeat) this.setHiddenLaser(!this.hiddenLaser);
         e.preventDefault();
       } else if (e.key === 'Escape' && this.hiddenLaser) {
         this.setHiddenLaser(false);

@@ -1304,8 +1304,8 @@
       setTimeout(function () {
         if (!e.defaultPrevented) post({ type: 'key', key: e.key, shift: !!e.shiftKey });
       }, 0);
-    } else if (native && (e.key === 'k' || e.key === 'K') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !typingIn(e.target)) {
-      // K, the hidden view's laser (on or off), when the page leaves it, as above
+    } else if (native && (e.key === 'k' || e.key === 'K') && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !typingIn(e.target)) {
+      // K, the hidden view's laser (on or off), when the page leaves it, as above; once while held
       setTimeout(function () {
         if (!e.defaultPrevented) post({ type: 'key', key: 'k' });
       }, 0);

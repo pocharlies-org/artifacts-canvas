@@ -308,7 +308,7 @@ reporter acts on it only in native mode. While it is on:
   cursor (`hiddenPresence` is unchanged; the wrapper does not rely on it).
 
 In native mode the reporter also passes K on (`key`, `key: 'k'`), outside a field, without ctrl, ⌘ or alt, while
-not composing, and only when the page's own handlers left it (the step keys' rule). The frame takes a `pointer` only
+not composing, not a repeat of a held key, and only when the page's own handlers left it (the step keys' rule). The frame takes a `pointer` only
 while its laser flag is on and in native mode, with finite numbers and a boolean `down`, clamped to the frame's size;
 and a K only in native mode.
 
