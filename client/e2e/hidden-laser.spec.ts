@@ -129,6 +129,39 @@ test('a press and a move draw the trail over the page (no name tag); it fades af
   await A.close();
 });
 
+test('a release the page swallows ends the press at the next move with no button held', async ({ browser }) => {
+  // laser-swallow.html stops every pointerup on its window in the capture phase, from its load:
+  // before the laser is turned on, so before the reporter's own listener
+  const A = await hidden(browser, newRoom('hl-swallow'), 'laser-swallow.html');
+  const p = A.page;
+  const swallowed = () => frameOf(p).locator('#swallowed').textContent();
+  await p.getByTestId('canvas-laser').click();
+  await p.mouse.move(600, 500);
+  await p.mouse.down();
+  await p.mouse.move(700, 520, { steps: 5 });
+  await expect(dot(p)).toHaveCount(1);
+  await p.mouse.up();
+  await expect.poll(swallowed).toBe('1');
+  // no button held: no point of the trail where the mouse goes, and the trail fades as after a release
+  await p.mouse.move(700, 300, { steps: 5 });
+  const highest = () => p.evaluate(() => Math.min(Infinity, ...((window as any).__canvas.editor.laser as number[][]).map((q) => q[1])));
+  expect(await highest()).toBeGreaterThan(450);
+  await p.waitForTimeout(1500);
+  await expect(dot(p)).toHaveCount(0, { timeout: 1000 });
+  expect(await p.evaluate(() => (window as any).__canvas.editor.laser.length)).toBe(0);
+  // and it stays so while the mouse moves on with no button
+  await p.mouse.move(500, 250, { steps: 5 });
+  await p.waitForTimeout(300);
+  await expect(dot(p)).toHaveCount(0);
+  expect(await laserOn(p)).toBe(true);
+  // the next press draws again
+  await p.mouse.down();
+  await p.mouse.move(560, 300, { steps: 5 });
+  await expect(dot(p)).toHaveCount(1);
+  await p.mouse.up();
+  await A.close();
+});
+
 test('on: the wheel and Page Down scroll the page, its links and buttons work', async ({ browser }) => {
   const A = await hidden(browser, newRoom('hl-scroll'));
   const p = A.page;

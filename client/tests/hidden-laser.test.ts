@@ -19,7 +19,8 @@ import { ru } from '../src/i18n/ru';
  * frame's checks of the reporter's `pointer` and K, the editor's state (✦, K, Esc, off when the
  * canvas is shown or a presentation starts, kept over a reload), its gates against messages an
  * artifact's script forges, and that nothing of it reaches the awareness. The real ArtifactFrame
- * and Editor run on a fake DOM (tests/fake-dom.ts).
+ * and Editor run on a fake DOM (tests/fake-dom.ts), and so does the laser section of reporter.js
+ * (its press, and the end of a press whose release the page swallowed).
  */
 
 let dom: FakeDom;
@@ -348,6 +349,63 @@ describe('Editor.hiddenLaser: the trail, local only', () => {
     expect(st.laser ?? null).toBeNull();
     expect(st.cursor ?? null).toBeNull();
     expect(st.status).toBe('cursor.viewing');
+  });
+});
+
+describe("reporter.js: the laser's press", () => {
+  /**
+   * The laser section of reporter.js, run on its own on the fake window (the rest of the reporter
+   * needs a browser), with the laser on in native mode. Returns what it posts to the parent.
+   */
+  function reporterLaser() {
+    const src = fs.readFileSync(path.resolve(__dirname, '../public/reporter.js'), 'utf8');
+    const from = src.indexOf("  // ---- the hidden view's laser");
+    const to = src.indexOf('  // ---- slides');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const run = new Function('window', 'document', 'post', 'realRaf', 'native', `'use strict';\n${src.slice(from, to)}\nreturn function () { laserOn = true; syncLaser(); };`);
+    const sent: Record<string, unknown>[] = [];
+    const turnOn = run(dom.window, dom.document, (m: Record<string, unknown>) => sent.push(m), (cb: () => void) => setTimeout(cb, 16), true);
+    turnOn();
+    return sent;
+  }
+  const pointer = (type: string, x: number, y: number, buttons: number, pointerType = 'mouse') =>
+    dom.window.dispatch(type, { pointerType, isPrimary: true, button: 0, buttons, clientX: x, clientY: y, relatedTarget: null });
+  const pt = (x: number, y: number, down: boolean) => ({ type: 'pointer', x, y, down });
+
+  it.each(['mouse', 'pen'])('%s: a release the page swallowed ends at the next move with no button held, which points nowhere', (kind) => {
+    const sent = reporterLaser();
+    pointer('pointerdown', 10, 10, 1, kind);
+    pointer('pointermove', 20, 20, 1, kind);
+    vi.advanceTimersByTime(16);
+    // the pointerup never reaches the reporter (the page's own window listener stopped it)
+    pointer('pointermove', 30, 30, 0, kind);
+    vi.advanceTimersByTime(100);
+    pointer('pointermove', 40, 40, 0, kind);
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([pt(10, 10, true), pt(20, 20, true), pt(20, 20, false)]);
+  });
+
+  it('a pressed move still waiting for its animation frame is sent before that release', () => {
+    const sent = reporterLaser();
+    pointer('pointerdown', 10, 10, 1);
+    pointer('pointermove', 20, 20, 1);
+    pointer('pointermove', 30, 30, 0);
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([pt(10, 10, true), pt(20, 20, true), pt(20, 20, false)]);
+  });
+
+  it('moves with the button held still point, and a release that arrives ends the press', () => {
+    const sent = reporterLaser();
+    pointer('pointerdown', 10, 10, 1);
+    pointer('pointermove', 20, 20, 1);
+    vi.advanceTimersByTime(16);
+    pointer('pointermove', 30, 30, 1);
+    vi.advanceTimersByTime(16);
+    pointer('pointerup', 30, 30, 0);
+    pointer('pointermove', 40, 40, 0);
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([pt(10, 10, true), pt(20, 20, true), pt(30, 30, true), pt(30, 30, false)]);
   });
 });
 
