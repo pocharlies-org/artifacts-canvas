@@ -64,7 +64,7 @@ Check every licence before you add the dependency.
 | More shapes | — | Triangle, diamond, star, cloud, check, cross, and the rest of tldraw's geo set |
 | Frame | F | Named area that groups content |
 | Image | — | Paste or drop a screenshot or image |
-| Laser pointer | K | Fading trail. Visible to everyone, never stored. A red-dot cursor; a dot under a finger or a pen |
+| Laser pointer | K | Fading trail. Visible to everyone, never stored. A red-dot cursor; a dot under a finger or a pen. Also in the hidden view (✦ in the quiet bar, or K): local only, for sharing the screen |
 
 **Style panel**, applies to the selection or to the next shape: colour (12 swatches), fill (none / semi / solid /
 pattern), stroke (solid / dashed / dotted / sketchy), size (S / M / L / XL), font (hand / sans / serif / mono),
@@ -90,7 +90,14 @@ arrowheads, opacity, bring to front / send to back, group / ungroup, lock / unlo
 - **The canvas can step aside.** A first visit opens it hidden: the artifact looks like the original page (its
   background, its scrolling, its links), with a small pill that counts the annotations and opens the canvas. The
   board always takes the artifact's background; a dark page gets dark chrome, black ink drawn near-white and a
-  highlighter that lights up the page instead of darkening it.
+  highlighter that lights up the page instead of darkening it. The hidden view has its own **laser pointer** for
+  sharing the screen in a call: ✦ in the quiet bar or K turns it on (K or Esc off; no ✦ on a device without hover),
+  the page shows the red-dot cursor and a press draws the laser's fading trail over it, while the page still scrolls
+  and its links work. Showing the canvas, or presenting, turns it off. Decided (builder, 2026-12-11): it is **local
+  only**, since the others see the canvas layout, not this tab's page, so nothing of it is published, not even a
+  cursor; **text selection is off** while it is on, so a press and a move point instead of selecting (links still
+  work by click, fields still take text); and the trail has **no name tag**, which exists to tell the room whose
+  laser it is.
 - **Seguir a <persona>.** I follow one participant's viewport until I pan or zoom myself.
 - Two people who edit the same shape at the same moment converge to the same result without losing either stroke.
   This is the reason for a CRDT.

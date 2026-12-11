@@ -284,6 +284,34 @@ wider than the view nor under 40 % of that. A page that fills its window fills t
 whose column has a fixed width keeps that width. With no block, the page's width and the same share
 of its height. It moves this tab's camera only.
 
+**Laser in the hidden view** (`Editor.hiddenLaser`, `ArtifactFrame.setLaser`; design G2). With the canvas hidden the
+user can turn on a laser pointer for their own screen, to point at the page while sharing it in a call: ✦ in the
+quiet bar, or K (on the wrapper, outside a field, without ctrl, ⌘ or alt; or in the page, below); K or Esc turns it
+off, and showing the canvas (a presentation too) turns it off. The wrapper says it to the frame (`laser`, `on`), and
+again with the mode to every new reporter (its first message, every load), so a reload of the page keeps it. The
+reporter acts on it only in native mode. While it is on:
+
+- every element of the page gets the canvas laser's red-dot cursor (`html, html * { cursor: url("data:image/svg+xml,…")
+  12 12, crosshair !important }`, the image of `.stage[data-tool="laser"]` in `client/src/ui/styles.css`; a unit test
+  keeps the two equal). A page whose own CSP blocks `data:` images gets the crosshair;
+- text cannot be selected or dragged (`user-select: none`, `-webkit-user-drag: none`, and `dragstart` is cancelled),
+  so a press and a move point instead of selecting; a field still takes its text. Clicks are the page's own: links
+  and buttons work;
+- for a mouse (its main button) or a pen, the reporter posts `pointer` with the client point and `down: true` on the
+  press and on every move while pressed (at most one per animation frame), and `down: false` on the release, a
+  `pointercancel`, the window's `blur` and the pointer leaving the page. Touch posts nothing, so a finger scrolls the
+  page as always. No pointer or wheel event is ever cancelled: the page scrolls itself (wheel, keys) as without it;
+- the wrapper turns each point into stage px (the frame's and the stage's boxes; the camera is the identity while
+  hidden, so they are world px) and draws the canvas laser's trail over the page (same colour, glow and 1 s fade;
+  held while the press stands still), under the quiet bar and never taking the pointer, with no name tag and none of
+  the others' trails. Nothing of it goes to the room: while hidden no awareness update carries a laser point or a
+  cursor (`hiddenPresence` is unchanged; the wrapper does not rely on it).
+
+In native mode the reporter also passes K on (`key`, `key: 'k'`), outside a field, without ctrl, ⌘ or alt, while
+not composing, and only when the page's own handlers left it (the step keys' rule). The frame takes a `pointer` only
+while its laser flag is on and in native mode, with finite numbers and a boolean `down`, clamped to the frame's size;
+and a K only in native mode.
+
 **Links.** The sandbox stays as it is: no `allow-same-origin`, no `allow-top-navigation`, no
 `allow-popups`. The frame cannot navigate the wrapper or open a window by itself; the wrapper
 does it for the user, in `client/src/artifact/links.ts`:
@@ -328,8 +356,11 @@ does it for the user, in `client/src/artifact/links.ts`:
   activates its ancestors too) **and** either within 1.5 s of the select tool's own `click`
   request, or with the interact tool while the focus is in the frame (the user clicked in it).
   A `wheel` is taken only with the interact tool while the pointer is over the frame, a `key`
-  only with the interact tool while the focus is in the frame. A script posting on its own, or
-  riding on a click made elsewhere on the canvas, gets nothing (`client/e2e/links.spec.ts`,
+  only with the interact tool while the focus is in the frame. With the canvas hidden, a `pointer` is taken only
+  while the hidden view's laser is on and the pointer is over the frame (a release whatever the hover: it only ends
+  a press), and a `key` K or Escape only while the focus is in the frame; a script that forges them at most draws a
+  laser trail on this user's own screen, or turns this tab's laser on or off, and nothing reaches the room.
+  A script posting on its own, or riding on a click made elsewhere on the canvas, gets nothing (`client/e2e/links.spec.ts`,
   `links-forge.html`). Nothing is fetched: the outcome is a navigation of this tab, a new tab or
   nothing. The wrapper CSP is unchanged.
 - The gate cannot tell a click on a real link from any other gesture: after a user click or key
@@ -369,7 +400,10 @@ clamped):
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'link', href, newTab}` a link was clicked (`href` absolute, as the frame resolved it; `''` when over 4096 characters); see "Links" |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'anchor', x, y}` a same-document anchor was followed: its target's position in artifact px |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'wheel', dx, dy, mode, zoom, shift, x, y}` a wheel over the artifact that no element of the page scrolled (interact tool) |
-| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key:'Escape'}` Escape pressed in the artifact |
+| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key:'Escape'}` Escape pressed in the artifact (canvas hidden: it turns the hidden view's laser off) |
+| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key:'k'}` K pressed in the artifact outside a field, without ctrl, ⌘ or alt, and left by the page's own handlers (native mode only): the hidden view's laser on or off; see "Laser in the hidden view" |
+| wrapper → frame | `{source:'artifacts-canvas', type:'laser', on}` the hidden view's laser on or off; sent when it changes and after the `mode` to every new reporter (its first message, every load); the reporter acts on it in native mode only |
+| frame → wrapper | `{source:'artifacts-canvas-reporter', type:'pointer', x, y, down}` the hidden view's laser (on, native mode): a mouse or a pen pressed or moved while pressed at (x, y), the frame's client px (`down: true`, moves at most once per animation frame), or released (`down: false`: up, cancel, blur, the pointer out of the page); the wrapper clamps it to the frame |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'key', key, shift}` a key that steps a presentation (→ ↓ Page Down Space ← ↑ Page Up), pressed in the artifact outside a field and left by the page's own handlers (canvas mode); see "Presenting a deck" (outside a presentation, with the interact tool, it scrolls: "Native scroll") |
 | wrapper → frame | `{source:'artifacts-canvas', type:'slides', id, hash}` where are the page's slides, and the target of `hash` (`''`: none)? Answered `{source:'artifacts-canvas-reporter', type:'slides', id, tops, target}`: the tops of the scroll-snap points in artifact px (at most 500; none in native mode), and `{x, y}` or `null`; the wrapper takes an answer only to an id it asked, and clamps every number to the page |
 | wrapper → frame | `{source:'artifacts-canvas', type:'probe', id, x, y}` is there a link at (x, y)? Answered `{source:'artifacts-canvas-reporter', type:'probe', id, link}` |
@@ -377,7 +411,7 @@ clamped):
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'bg', color}` the page's background colour (see "Background") |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'reading', x, y, w, left, top, nw}` after the canvas is shown again: the block read in native mode, now at (x, y), w wide (artifact px), was at (left, top), nw wide on the screen; see "Reading position" |
 | wrapper → frame | `{source:'artifacts-canvas', type:'motion'}` the camera moves (canvas mode, at most every 100 ms): the page's animation frames and its animations wait until 250 ms after the last one; see "Camera motion" |
-| wrapper → frame | `{source:'artifacts-canvas', type:'mode', native, scroller, epoch, y}` `native: true` while the canvas is hidden: the page scrolls on its own (and same-document anchors scroll it) instead of being held still; `scroller: true` (canvas mode): native scroll, a period `epoch` that starts at line `y`; sent on the frame's first message, on every load and when native scroll starts or ends. In canvas mode the reporter listens to `wheel` (the interact tool's), in native mode it does not |
+| wrapper → frame | `{source:'artifacts-canvas', type:'mode', native, scroller, epoch, y}` `native: true` while the canvas is hidden: the page scrolls on its own (and same-document anchors scroll it) instead of being held still; `scroller: true` (canvas mode): native scroll, a period `epoch` that starts at line `y`; sent on the frame's first message, on every load (each time followed by `laser`) and when native scroll starts or ends. In canvas mode the reporter listens to `wheel` (the interact tool's), in native mode it does not |
 | wrapper → frame | `{source:'artifacts-canvas', type:'snapshot', id, rect:{x,y,w,h}, scale, lib}` export request; `lib` is the `vendorUrl` |
 | frame → wrapper | `{source:'artifacts-canvas-reporter', type:'snapshot', id, dataUrl, partial}` a `data:image/png` of `rect`, or `null` when the page could not be captured; `partial: true` when part of it could not be read (an image or a background that did not load is left blank) |
 
