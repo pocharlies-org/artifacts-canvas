@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 5180);
 const CROSS_BROWSER = !!process.env.CI || process.env.E2E_CROSS_BROWSER === '1';
-const CROSS_BROWSER_SPECS = /(viewport-units|native-scroll-engines)\.spec\.ts$/;
+const CROSS_BROWSER_SPECS = /(viewport-units|native-scroll-engines|hidden-laser)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
