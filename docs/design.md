@@ -104,7 +104,9 @@ arrowheads, opacity, bring to front / send to back, group / ungroup, lock / unlo
 
 ### G3. Attribution
 
-- Each shape stores `createdBy` (UPN or anonymous pseudonym), `createdAt`, `updatedBy` and `updatedAt`.
+- Each shape stores `createdBy` and `updatedBy` (the server-stamped identity `id`: bare lowercase Entra UPN for a
+  Microsoft session, canonical `google:<email>` for a Google session, or an anonymous pseudonym), `createdAt` and
+  `updatedAt`.
 - On hover, the shape shows "*<shape type> · dibujado por <name> · <time> · editado por <name> <time>*".
 - A small coloured name tag next to a shape shows who drew it. The colour is stable per person.
 - **Authors panel (left)**: lists everyone who drew, with their shape count and an eye toggle that hides or shows
@@ -115,11 +117,14 @@ arrowheads, opacity, bring to front / send to back, group / ungroup, lock / unlo
 
 ### G4. Identity
 
-- **Entra users**: the real display name and UPN, from the same login the artifact already uses.
+- **Microsoft (Entra) users**: the real display name and lowercase UPN, from the same login the artifact already uses.
+- **Google users**: the canonical provider-qualified identity `google:<email>` and the Google display name, taken
+  only from the gate's plugin authz answer.
 - **Anonymous (`pub/` without login)**: a pseudonym "Anónimo NNNN" kept in the visitor's browser, so two anonymous
   people in the same meeting are not mixed up. The pseudonym is **the designer's call**; the owner did not reject it.
-- **Attribution must not be forgeable.** An Entra user's name always comes from the server-verified identity, never
-  from the client. An anonymous client must not be able to claim a real UPN.
+- **Attribution must not be forgeable.** A logged-in user's id and name always come from the server-verified gate
+  answer, never from the client: the ledger's `createdBy`/`updatedBy` use that identity `id` and `users[id].name` is
+  the display name. An anonymous client must not be able to claim a real UPN or a provider-qualified identity.
 
 ### G5. Overlay, artifact untouched
 
@@ -175,9 +180,11 @@ that shape the canvas are:
 - **The gate** is one small, stdlib-only, auditable process with a public listener (request-access) and an internal
   forwardAuth listener. It keeps its state in the bucket under its own prefix with a least-privilege S3 user. It has
   no WebSocket support and should stay small.
-- **Identity** comes from an OIDC proxy in front of the host (host-only session cookie, UPN in
-  `preferred_username`, group ids in the `groups` claim). The gate authenticates by calling the proxy with the
-  visitor's cookie and never trusts client-supplied `X-Auth-Request-*` headers.
+- **Identity** comes through the OIDC proxy in front of the host (host-only session cookie, group ids in the
+  `groups` claim for Entra). The gate authenticates by calling the proxy with the visitor's cookie, never trusts
+  client-supplied `X-Auth-Request-*` headers, and reports a provider-qualified identity: bare lowercase Entra UPN
+  for a Microsoft session or canonical `google:<email>` for a Google session, plus the display name. The canvas
+  uses only that plugin authz answer.
 - **Authorization** is the gate's `decide()` (owner / users / groups / expires / `pub/` without ACL). The canvas must
   reuse this exact logic, not a copy that can drift.
 - **`pub/` is anonymous** while the host is private-network only. `anonymousPubEnabled` must turn false before any

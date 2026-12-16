@@ -449,7 +449,7 @@ its own message type, LEDGER (102).
 
 ```ts
 interface Identity {
-  id: string;          // UPN for logged-in users; "anon:<visitor id>" (16 base64url chars) for anonymous pub/ visitors. ≤ 256 chars
+  id: string;          // provider-qualified identity for logged-in users: bare lowercase UPN for Microsoft, "google:<email>" for Google; "anon:<visitor id>" (16 base64url chars) for anonymous pub/ visitors. ≤ 256 chars
   name: string;        // display name from the verified identity; "Anónimo NNNN" for anonymous. ≤ 128 chars
   anonymous: boolean;
   color?: string;      // "#rrggbb", optional; the client derives a stable colour from id otherwise
@@ -460,7 +460,10 @@ interface Identity {
 
 - Identity comes from the authz answer (`user: {id, name, anonymous}`), never from anything
   the client sends. **There is no client→server identity**: the server never parses an
-  incoming `100`; one closes the connection (`1003`).
+  incoming `100`; one closes the connection (`1003`). For logged-in users `id` is the
+  provider-qualified identity (`google:<email>` for a Google session, bare lowercase Entra
+  UPN for Microsoft) and `name` is the display name the gate supplies; neither is ever set by
+  a client.
 - Anonymous pseudonyms are **assigned by the server**. Each anonymous browser holds an
   HttpOnly cookie `canvas_anon=<visitor nonce>.<NNNN>.<hmac>` signed by the server
   (`ANON_COOKIE_SECRET`, else a per-process key), set on the wrapper page or on the 101 of
@@ -589,10 +592,14 @@ server announces `attribution: 'server'` and MUST:
    it alone (`transaction.changed`, its deletions), attributes them to the verified identity of
    the connection that sent it, and writes the ledger with origin `artifacts-canvas:stamper`:
    - `attribution[shapeId] = {createdBy, createdAt, updatedBy, updatedAt, deletedAt?}` (ms
-     epoch; `updatedAt` refreshed at most every 5 s per user; the entry is kept when the shape
-     is deleted so an undo restores the original author, with `deletedAt` set; the server
-     prunes it `ATTRIBUTION_RETENTION_DAYS` after the delete),
-   - `users[userId] = {name, anonymous, color?}` for the user who made the change,
+     epoch; `createdBy`/`updatedBy` are the connection's identity `id`: the canonical
+     `google:<email>` for a Google session, bare lowercase Entra UPN for Microsoft, or an
+     anonymous pseudonym; `updatedAt` refreshed at most every 5 s per user; the entry is kept
+     when the shape is deleted so an undo restores the original author, with `deletedAt` set;
+     the server prunes it `ATTRIBUTION_RETENTION_DAYS` after the delete),
+   - `users[userId] = {name, anonymous, color?}` for the user who made the change, where
+     `userId` is the same identity `id` and `name` is the display name from the gate (never a
+     client-supplied id or name),
    - `history.push({t, by, verb, shapeId, shapeType, geo?, highlight?, owner?})`, verbs
      `create | move | resize | rotate | edit | style | delete | order | group | lock`,
      rate-limited per (user, shape, verb) to one line per 10 s, the author's own creation
@@ -800,8 +807,10 @@ Status codes and their handling:
 Body: `{allowed, reason, user:{id,name,anonymous}, artifact:{key,expires,ttl}}`.
 
 - `user.id` (1–256 chars) and `user.name` (1–128) are required for identified visitors; the
-  identity the server sends in IDENTITY and writes into awareness comes **only** from this
-  answer.
+  identity the server sends in IDENTITY and writes into awareness and the ledger comes **only**
+  from this answer. `user.id` is provider-qualified (`google:<email>` for a Google session,
+  bare lowercase Entra UPN for Microsoft) and `user.name` is the display name; clients cannot
+  set either.
 - `user.anonymous: true` (the gate sends `id: null`, `name: "anonymous"`) is accepted only
   while `ANON_ENABLED` is on (else it is denied with reason `anon_disabled`, and a visitor
   without credentials is denied with it before the gate is asked, §1) and only for keys inside
