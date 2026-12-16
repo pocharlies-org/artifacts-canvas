@@ -8,9 +8,9 @@
 # Published images: .github/workflows/publish.yml (README, "Image"). Smoke test: tests/image_smoke.sh.
 #
 # Both stages use the same node:22-alpine, pinned by its multi-platform index digest
-# (node v22.23.5 on Alpine 3.24.4, resolved 2026-11-13). Bump both lines together.
+# (node v22.24.0 on Alpine 3.25.1, resolved 2026-12-16). Bump both lines together.
 
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /src
 # `npm ci` from the root lockfile is the only network fetch of the build. shared/ is copied whole
 # BEFORE it because its `prepare` lifecycle script builds dist/ during install (that is what lets
@@ -25,7 +25,7 @@ COPY server/ ./server/
 # The root build (shared -> client -> server), then drop the dev dependencies offline.
 RUN npm run build && npm prune --omit=dev --offline --no-audit --no-fund
 
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS runtime
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
 
 # REVISION is the 40-hex commit the image is built from; the publish workflow sets it.
 ARG REVISION=""
